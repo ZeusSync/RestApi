@@ -1,0 +1,1427 @@
+{
+  "components": {
+    "responses": {
+      "BadRequest": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "Validasi gagal"
+      },
+      "NotFound": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "Data tidak ditemukan"
+      },
+      "RateLimited": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "Terlalu banyak request"
+      },
+      "Unauthorized": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "API key salah/belum diisi"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "properties": {
+          "creator": {
+            "example": "Revinza",
+            "type": "string"
+          },
+          "error": {
+            "properties": {
+              "code": {
+                "example": "NOT_FOUND",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "message": {
+            "example": "Item tidak ditemukan",
+            "type": "string"
+          },
+          "success": {
+            "example": false,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "Item": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "example": "Isi catatan",
+            "type": "string"
+          },
+          "id": {
+            "example": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "example": "active",
+            "type": "string"
+          },
+          "tags": {
+            "example": [
+              "umum"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "example": "Catatan pertama",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ItemInput": {
+        "properties": {
+          "description": {
+            "example": "Isi catatan",
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "example": "active",
+            "type": "string"
+          },
+          "tags": {
+            "example": [
+              "umum"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "title": {
+            "example": "Catatan pertama",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "in": "header",
+        "name": "x-api-key",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "description": "REST API RevinzaBotz. Semua endpoint /api/v1/* kecuali /health dan /openapi.json wajib header x-api-key. Respons konsisten: { success, creator, message, data, meta? }.",
+    "title": "Revinza API",
+    "version": "2.3.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Server berjalan"
+          }
+        },
+        "security": [],
+        "summary": "Cek server hidup (publik, tanpa API key)"
+      }
+    },
+    "/api/v1/items": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "active",
+                "inactive"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar item + meta pagination"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Daftar item (pagination + pencarian)"
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Item dibuat"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "summary": "Buat item baru"
+      }
+    },
+    "/api/v1/items/{id}": {
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "Item dihapus (data item yang dihapus dikembalikan)"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "summary": "Hapus item"
+      },
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Item ditemukan"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "summary": "Ambil satu item"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Item diperbarui"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "summary": "Ubah sebagian field item"
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Item diganti"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "summary": "Ganti seluruh field item (title wajib)"
+      }
+    },
+    "/api/v1/download/tiktok": {
+      "get": {
+        "summary": "Download TikTok tanpa watermark + audio",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Link TikTok"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/belum diisi"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          },
+          "429": {
+            "description": "Rate limit/kuota"
+          }
+        }
+      }
+    },
+    "/api/v1/download/youtube": {
+      "get": {
+        "summary": "Metadata + thumbnail YouTube (tanpa link file langsung)",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Link YouTube"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/belum diisi"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          },
+          "429": {
+            "description": "Rate limit/kuota"
+          }
+        }
+      }
+    },
+    "/api/v1/download/media": {
+      "get": {
+        "summary": "Ambil media dari halaman publik",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL halaman publik"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/belum diisi"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          },
+          "429": {
+            "description": "Rate limit/kuota"
+          }
+        }
+      }
+    },
+    "/api/v1/search/youtube": {
+      "get": {
+        "summary": "Search YouTube",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kata kunci"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "maximum": 25
+            },
+            "description": "Jumlah hasil (maks 25)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/belum diisi"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          },
+          "429": {
+            "description": "Rate limit/kuota"
+          }
+        }
+      }
+    },
+    "/api/v1/search/lagu": {
+      "get": {
+        "summary": "Search lagu + preview audio",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Judul/artis"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "maximum": 25
+            },
+            "description": "Jumlah hasil (maks 25)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/belum diisi"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          },
+          "429": {
+            "description": "Rate limit/kuota"
+          }
+        }
+      }
+    },
+    "/api/v1/search/lirik": {
+      "get": {
+        "summary": "Search lirik LRCLIB",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Judul + artis"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "maximum": 25
+            },
+            "description": "Jumlah hasil (maks 25)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/belum diisi"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          },
+          "429": {
+            "description": "Rate limit/kuota"
+          }
+        }
+      }
+    },
+    "/api/v1/search/wikipedia": {
+      "get": {
+        "summary": "Search Wikipedia ID",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kata kunci"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "maximum": 25
+            },
+            "description": "Jumlah hasil (maks 25)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/belum diisi"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          },
+          "429": {
+            "description": "Rate limit/kuota"
+          }
+        }
+      }
+    },
+    "/api/v1/search/tiktok": {
+      "get": {
+        "summary": "Search TikTok (sumber kadang menolak IP tertentu)",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kata kunci"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "maximum": 25
+            },
+            "description": "Jumlah hasil (maks 25)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/belum diisi"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          },
+          "429": {
+            "description": "Rate limit/kuota"
+          }
+        }
+      }
+    },
+    "/canvas/quote": {
+      "get": {
+        "summary": "Canvas quote SVG",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/canvas/profile": {
+      "get": {
+        "summary": "Canvas profile SVG",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "username",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bio",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/canvas/welcome": {
+      "get": {
+        "summary": "Canvas welcome SVG",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/canvas/lyric": {
+      "get": {
+        "summary": "Canvas lirik SVG",
+        "parameters": [
+          {
+            "name": "judul",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lirik",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "artis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/canvas/nowplaying": {
+      "get": {
+        "summary": "Canvas now playing SVG",
+        "parameters": [
+          {
+            "name": "title",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/canvas/fakecall": {
+      "get": {
+        "summary": "Canvas fake call SVG",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "duration",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/stalker/github": {
+      "get": {
+        "summary": "Profil GitHub publik",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/stalker/roblox": {
+      "get": {
+        "summary": "Profil Roblox publik",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/stalker/telegram": {
+      "get": {
+        "summary": "Profil Telegram publik",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/stalker/tiktok": {
+      "get": {
+        "summary": "Profil TikTok publik",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/tools/base64": {
+      "get": {
+        "summary": "Base64 encode/decode",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/tools/hash": {
+      "get": {
+        "summary": "Hash teks",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "algo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/tools/uuid": {
+      "get": {
+        "summary": "UUID acak",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/tools/password": {
+      "get": {
+        "summary": "Password acak",
+        "parameters": [
+          {
+            "name": "length",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/tools/qrcode": {
+      "get": {
+        "summary": "QR code",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/tools/whois": {
+      "get": {
+        "summary": "Whois domain RDAP",
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/ai/image": {
+      "get": {
+        "summary": "AI image dari prompt",
+        "parameters": [
+          {
+            "name": "prompt",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "height",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/search/deezer": {
+      "get": {
+        "summary": "Search Deezer",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/search/spotify": {
+      "get": {
+        "summary": "Info Spotify dari link",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    },
+    "/download/instagram": {
+      "get": {
+        "summary": "Media Instagram publik",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Parameter salah"
+          },
+          "401": {
+            "description": "API key salah/kosong"
+          },
+          "422": {
+            "description": "Sumber gagal"
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "ApiKeyAuth": []
+    }
+  ],
+  "servers": [
+    {
+      "url": "http://localhost:3000"
+    }
+  ]
+}

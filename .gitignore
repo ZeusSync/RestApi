@@ -1,0 +1,9 @@
+node_modules/
+.env
+data/items.json
+data/*.tmp
+*.log
+data/users.json
+data/orders.json
+data/shortlinks.json
+results/

@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revinza API — Dokumentasi</title>
+<meta name="description" content="Dokumentasi Revinza API: download TikTok/YouTube, search, AI, makna lagu, TTS, scrape, dan CRUD. Coba endpoint langsung dari browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Ctext x='32' y='44' font-family='Arial Black' font-size='34' fill='%23fff6e5' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --cream:#fff6e5; --paper:#fffdf7; --ink:#16130e; --muted:#6f6455;
+  --yellow:#ffd23f; --orange:#ff8a3d; --pink:#ff9fb2; --blue:#8ecbff; --green:#8fe3b0; --purple:#c9a7ff;
+  --shadow:5px 5px 0 var(--ink); --radius:16px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--cream);color:var(--ink);
+  background-image:radial-gradient(#e8dcc3 1.4px,transparent 1.4px);background-size:22px 22px}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+code,pre{font-family:ui-monospace,Consolas,Menlo,monospace}
+
+/* header */
+header{position:sticky;top:0;z-index:40;background:var(--cream);border-bottom:3px solid var(--ink)}
+.bar{max-width:1060px;margin:auto;display:flex;align-items:center;gap:14px;padding:12px 16px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;letter-spacing:.2px;text-decoration:none}
+.logo-mark{width:40px;height:40px;border:3px solid var(--ink);border-radius:12px;background:var(--ink);color:var(--cream);
+  display:grid;place-items:center;font-size:22px;box-shadow:3px 3px 0 rgba(22,19,14,.35)}
+.logo small{display:block;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:1.5px}
+nav.top{margin-left:auto;display:flex;gap:8px}
+nav.top a{text-decoration:none;font-weight:800;font-size:14px;padding:8px 14px;border:2.5px solid var(--ink);border-radius:999px;background:var(--paper)}
+nav.top a:hover{background:var(--yellow)}
+.status-pill{display:flex;align-items:center;gap:7px;font-weight:800;font-size:13px;padding:8px 12px;border:2.5px solid var(--ink);border-radius:999px;background:var(--paper)}
+.dot{width:10px;height:10px;border-radius:50%;background:#bbb;border:2px solid var(--ink)}
+.dot.on{background:#37c978}.dot.off{background:#e5484d}
+
+main{max-width:1060px;margin:auto;padding:22px 16px 110px}
+
+/* hero */
+.hero{border:3px solid var(--ink);border-radius:24px;background:var(--paper);box-shadow:var(--shadow);padding:28px 24px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:190px;height:190px;border-radius:50%;background:var(--yellow);border:3px solid var(--ink);opacity:.55}
+.hero h1{margin:0 0 8px;font-size:clamp(30px,6vw,48px);line-height:1.05;font-weight:900;position:relative;z-index:1}
+.hero h1 .hl{background:var(--yellow);padding:0 10px;border:3px solid var(--ink);border-radius:12px;display:inline-block;transform:rotate(-1.2deg)}
+.hero p{margin:0;max-width:620px;color:#3d362b;font-size:16px;line-height:1.55;position:relative;z-index:1}
+.hero-stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;position:relative;z-index:1}
+.stat{border:2.5px solid var(--ink);border-radius:14px;padding:10px 14px;background:var(--cream);font-weight:800;font-size:14px}
+.stat b{font-size:19px;display:block}
+.baseurl{display:flex;gap:8px;margin-top:16px;position:relative;z-index:1;flex-wrap:wrap}
+.baseurl code{flex:1;min-width:220px;background:var(--ink);color:var(--cream);border-radius:12px;padding:12px 14px;font-size:14px;overflow:auto;white-space:nowrap}
+.btn{border:2.5px solid var(--ink);border-radius:12px;background:var(--yellow);font-weight:900;padding:11px 18px;box-shadow:3px 3px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.ghost{background:var(--paper)}
+.btn.small{padding:7px 13px;font-size:13px;border-radius:10px}
+
+/* api key */
+.keybox{margin-top:18px;border:3px solid var(--ink);border-radius:var(--radius);background:var(--blue);box-shadow:var(--shadow);padding:16px 18px}
+.keybox h2{margin:0 0 4px;font-size:17px}
+.keybox p{margin:0 0 12px;font-size:14px;color:#22303d}
+.keyrow{display:flex;gap:8px;flex-wrap:wrap}
+.keyrow input{flex:1;min-width:200px;border:2.5px solid var(--ink);border-radius:12px;padding:11px 14px;font-size:15px;background:var(--paper);outline:none}
+.keyrow input:focus{box-shadow:3px 3px 0 var(--ink)}
+
+/* search + kategori */
+.tools{margin:26px 0 6px}
+.search{display:flex;align-items:center;gap:10px;border:3px solid var(--ink);border-radius:999px;background:var(--paper);padding:6px 8px 6px 18px;box-shadow:var(--shadow)}
+.search svg{flex:none}
+.search input{flex:1;border:0;outline:0;background:transparent;font-size:16px;padding:9px 0;min-width:0}
+.tabs{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0 4px}
+.tab{border:2.5px solid var(--ink);border-radius:999px;background:var(--paper);font-weight:900;padding:8px 16px;font-size:14px}
+.tab.active{background:var(--ink);color:var(--cream)}
+.tab .n{opacity:.65;font-weight:700;margin-left:5px}
+
+/* kartu endpoint */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:18px}
+.card{border:3px solid var(--ink);border-radius:var(--radius);background:var(--paper);box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:9px}
+.card .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.method{font-weight:900;font-size:12px;letter-spacing:.6px;border:2.5px solid var(--ink);border-radius:8px;padding:3px 9px}
+.m-GET{background:var(--green)}.m-POST{background:var(--yellow)}.m-PUT{background:var(--blue)}
+.m-PATCH{background:var(--purple)}.m-DELETE{background:var(--pink)}
+.cat{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+.card h3{margin:0;font-size:18px}
+.card p{margin:0;color:#453d30;font-size:14px;line-height:1.5;flex:1}
+.path{background:#f3ead6;border:2px dashed #c9b992;border-radius:10px;padding:8px 11px;font-size:13px;overflow:auto;white-space:nowrap}
+.card .actions{display:flex;gap:8px}
+.empty{grid-column:1/-1;text-align:center;padding:44px 16px;border:3px dashed #c9b992;border-radius:var(--radius);color:var(--muted);font-weight:700}
+
+/* status */
+.panel{margin-top:30px;border:3px solid var(--ink);border-radius:var(--radius);background:var(--paper);box-shadow:var(--shadow);padding:20px}
+.panel h2{margin:0 0 14px;font-size:20px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.kv div{border:2.5px solid var(--ink);border-radius:12px;padding:12px 14px;background:var(--cream)}
+.kv span{display:block;font-size:12px;font-weight:800;letter-spacing:1px;color:var(--muted);text-transform:uppercase}
+.kv b{font-size:17px;word-break:break-word}
+
+footer{margin-top:34px;text-align:center;color:var(--muted);font-weight:700;font-size:14px;line-height:1.7}
+footer a{font-weight:900}
+
+/* bottom nav (HP) */
+.bottomnav{display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:40;background:var(--paper);border:3px solid var(--ink);
+  border-radius:18px;box-shadow:var(--shadow);padding:8px}
+.bottomnav a{flex:1;text-align:center;text-decoration:none;font-weight:900;font-size:12px;padding:6px 2px;border-radius:12px}
+.bottomnav a svg{display:block;margin:0 auto 2px}
+.bottomnav a:active{background:var(--yellow)}
+@media(max-width:640px){nav.top{display:none}.bottomnav{display:flex}main{padding-bottom:120px}}
+
+/* modal TRY */
+.overlay{display:none;position:fixed;inset:0;z-index:60;background:rgba(22,19,14,.55);padding:16px;overflow:auto}
+.overlay.open{display:block}
+.modal{max-width:720px;margin:26px auto;background:var(--paper);border:3px solid var(--ink);border-radius:20px;box-shadow:7px 7px 0 var(--ink);padding:22px}
+.modal .head{display:flex;align-items:flex-start;gap:10px}
+.modal h2{margin:0;font-size:22px;flex:1}
+.modal .desc{color:#453d30;margin:8px 0 0;line-height:1.55}
+.x{border:2.5px solid var(--ink);background:var(--pink);border-radius:10px;width:38px;height:38px;font-weight:900;font-size:17px;flex:none}
+.field{margin-top:14px}
+.field label{display:block;font-weight:900;font-size:13px;letter-spacing:.4px;margin-bottom:6px}
+.field label small{color:var(--muted);font-weight:700}
+.field input,.field textarea{width:100%;border:2.5px solid var(--ink);border-radius:12px;padding:11px 13px;font-size:15px;background:#fff;outline:none;font-family:inherit}
+.field textarea{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;min-height:110px;resize:vertical}
+.field input:focus,.field textarea:focus{box-shadow:3px 3px 0 var(--ink)}
+.snip-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:20px 0 0}
+.snip-tab{border:2.5px solid var(--ink);border-radius:10px 10px 0 0;background:#f3ead6;font-weight:900;font-size:13px;padding:7px 14px;border-bottom:0}
+.snip-tab.active{background:var(--ink);color:var(--cream)}
+pre.code{background:var(--ink);color:#f7efdb;border:3px solid var(--ink);border-radius:0 14px 14px 14px;padding:15px;overflow:auto;font-size:13px;line-height:1.6;margin:0;max-height:300px}
+.resp-head{display:flex;align-items:center;gap:10px;margin:20px 0 8px}
+.resp-head h3{margin:0;font-size:16px;flex:1}
+.badge{font-weight:900;font-size:13px;border:2.5px solid var(--ink);border-radius:999px;padding:3px 12px;background:#eee}
+.badge.ok{background:var(--green)}.badge.err{background:var(--pink)}
+audio{width:100%;margin-top:6px}
+
+.toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);z-index:80;background:var(--ink);color:var(--cream);
+  font-weight:800;padding:12px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:.22s;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <a class="logo" href="#atas">
+      <span class="logo-mark">R</span>
+      <span>Revinza API<small>REVINZABOTZ</small></span>
+    </a>
+    <nav class="top">
+      <a href="#docs">Docs</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/harga">Harga</a>
+      <a href="#status">Status</a>
+      <a href="/api/v1/openapi.json" target="_blank" rel="noopener">OpenAPI</a>
+    </nav>
+    <span class="status-pill"><span class="dot" id="dot"></span><span id="dotText">cek server…</span></span>
+  </div>
+</header>
+
+<main id="atas">
+  <section class="hero">
+    <h1>Dokumentasi <span class="hl">Revinza API</span></h1>
+    <p>API punya RevinzaBotz: download TikTok/YouTube/media, search YouTube/lagu/lirik/Wikipedia/TikTok, AI chat, makna lagu, cerita Kacaurus, text-to-speech, scrape halaman publik, dan CRUD data. Semua endpoint di bawah beneran hidup — klik <b>TRY</b> buat nyoba langsung dari browser.</p>
+    <div class="hero-stats">
+      <div class="stat"><b id="statTotal">–</b>endpoint</div>
+      <div class="stat"><b id="statCat">–</b>kategori</div>
+      <div class="stat"><b id="statUptime">–</b>uptime server</div>
+      <div class="stat"><b id="statClock">–</b>jam WIB</div>
+    </div>
+    <div class="baseurl">
+      <code id="baseUrl"></code>
+      <button class="btn" id="copyBase" type="button">Salin Base URL</button>
+    </div>
+  </section>
+
+  <section class="keybox">
+    <h2>API Key kamu</h2>
+    <p>Tempel API key di sini biar tombol TRY bisa jalan. Key cuma disimpan di browser kamu sendiri (localStorage), nggak dikirim ke mana-mana selain ke API ini sebagai header <code>x-api-key</code>.</p>
+    <div class="keyrow">
+      <input id="apiKey" type="password" placeholder="Tempel API key…" autocomplete="off">
+      <button class="btn ghost" id="toggleKey" type="button">Lihat</button>
+      <button class="btn" id="saveKey" type="button">Simpan</button>
+    </div>
+  </section>
+
+  <section class="tools" id="docs">
+    <div class="search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16130e" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+      <input id="search" type="search" placeholder="Cari endpoint… contoh: lirik, scrape, items">
+    </div>
+    <div class="tabs" id="tabs"></div>
+  </section>
+
+  <section class="grid" id="grid"></section>
+
+  <section class="panel" id="status">
+    <h2>Status Server</h2>
+    <div class="kv">
+      <div><span>Kondisi</span><b id="kvStatus">–</b></div>
+      <div><span>Versi</span><b id="kvVersion">–</b></div>
+      <div><span>Uptime</span><b id="kvUptime">–</b></div>
+      <div><span>Respons health</span><b id="kvPing">–</b></div>
+    </div>
+  </section>
+
+  <footer>
+    Revinza API oleh <a href="https://revinzabotz.eu.cc">Revinza</a> · RevinzaBotz<br>
+    Spesifikasi mesin: <a href="/api/v1/openapi.json">/api/v1/openapi.json</a>
+  </footer>
+</main>
+
+<nav class="bottomnav">
+  <a href="#atas"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#16130e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>Home</a>
+  <a href="#docs"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#16130e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Docs</a>
+  <a href="/dashboard"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#16130e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M17 6l2.5 2.5M14 9l2 2"/></svg>API Key</a>
+  <a href="/harga"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#16130e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l9 9-8 8-9-9z"/><circle cx="7.5" cy="8.5" r="1.6"/></svg>Harga</a>
+</nav>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="head">
+      <span class="method" id="mMethod">GET</span>
+      <h2 id="mTitle">Endpoint</h2>
+      <button class="x" id="mClose" type="button" aria-label="Tutup">✕</button>
+    </div>
+    <p class="desc" id="mDesc"></p>
+    <div class="path" id="mPath" style="margin-top:12px"></div>
+    <div id="mFields"></div>
+    <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap">
+      <button class="btn" id="mSend" type="button">Kirim Request</button>
+      <button class="btn ghost" id="mCopyUrl" type="button">Salin URL</button>
+    </div>
+
+    <div class="snip-tabs" id="snipTabs"></div>
+    <pre class="code" id="snipCode"></pre>
+    <div style="margin-top:8px"><button class="btn ghost small" id="copySnip" type="button">Salin Kode</button></div>
+
+    <div class="resp-head">
+      <h3>Response</h3>
+      <span class="badge" id="respBadge">belum dikirim</span>
+      <button class="btn ghost small" id="copyResp" type="button">Salin Response</button>
+    </div>
+    <pre class="code" id="respCode" style="border-radius:14px">Klik “Kirim Request” buat lihat hasil aslinya di sini.</pre>
+    <div id="respAudio"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const BASE = location.origin;
+
+/* Daftar endpoint — hanya yang beneran ada di server ini. */
+const ENDPOINTS = [
+  { cat:'AI', method:'GET', path:'/api/ai', title:'AI Chat', desc:'Tanya AI, dijawab bahasa Indonesia.',
+    params:[{name:'q', label:'Pertanyaan', example:'halo, apa kabar?', required:true}] },
+  { cat:'Musik & Cerita', method:'GET', path:'/api/maknalagu', title:'Makna Lagu', desc:'Naskah kisah dan makna lagu + info lagu (album, tahun, cover).',
+    params:[{name:'q', label:'Judul lagu + artis', example:'Danger Line Avenged Sevenfold', required:true}] },
+  { cat:'Musik & Cerita', method:'GET', path:'/api/kacaurus', title:'Cerita Kacaurus', desc:'Naskah cerita pendek hangat dari ide kamu.',
+    params:[{name:'q', label:'Ide cerita', example:'pintu kecil di rumah nenek', required:true}] },
+  { cat:'Musik & Cerita', method:'GET', path:'/api/dangerline', title:'Danger Line', desc:'Naskah kisah Danger Line — Avenged Sevenfold, siap dibacakan.', params:[] },
+  { cat:'Musik & Cerita', method:'GET', path:'/api/tts', title:'Text to Speech', desc:'Ubah teks jadi audio MP3. Hasilnya bisa langsung diputar di sini.',
+    params:[{name:'text', label:'Teks', example:'halo dunia, ini Revinza API', required:true},
+            {name:'lang', label:'Bahasa', example:'id'}], audio:true },
+  { cat:'Download', method:'GET', path:'/api/download/tiktok', title:'Download TikTok', desc:'Ambil video TikTok tanpa watermark + HD + audio + cover dari link. Slide foto juga didukung.',
+    params:[{name:'url', label:'Link TikTok', example:'https://www.tiktok.com/@tiktok/video/7106594312292453675', required:true}] },
+  { cat:'Download', method:'GET', path:'/api/download/youtube', title:'Download YouTube', desc:'Metadata video YouTube: judul, channel, thumbnail HD, link embed. YouTube tidak memberi link file langsung secara publik.',
+    params:[{name:'url', label:'Link YouTube', example:'https://youtu.be/dQw4w9WgXcQ', required:true}] },
+  { cat:'Download', method:'GET', path:'/api/download/media', title:'Ambil Media dari Link', desc:'Ambil gambar/video dari halaman publik apa pun (og:image, og:video, media di halaman).',
+    params:[{name:'url', label:'URL halaman', example:'https://example.com', required:true}] },
+  { cat:'Search', method:'GET', path:'/api/search/youtube', title:'Search YouTube', desc:'Cari video YouTube: judul, channel, durasi, views, thumbnail.',
+    params:[{name:'q', label:'Kata kunci', example:'lofi hip hop', required:true},{name:'limit', label:'Jumlah hasil', example:'10'}] },
+  { cat:'Search', method:'GET', path:'/api/search/lagu', title:'Search Lagu', desc:'Cari lagu: artis, album, cover, dan preview audio 30 detik.',
+    params:[{name:'q', label:'Judul/artis', example:'danger line', required:true},{name:'limit', label:'Jumlah hasil', example:'10'}] },
+  { cat:'Search', method:'GET', path:'/api/search/lirik', title:'Search Lirik', desc:'Cari lirik lagu lengkap dari LRCLIB.',
+    params:[{name:'q', label:'Judul + artis', example:'danger line avenged sevenfold', required:true},{name:'limit', label:'Jumlah hasil', example:'5'}] },
+  { cat:'Search', method:'GET', path:'/api/search/wikipedia', title:'Search Wikipedia', desc:'Cari artikel Wikipedia bahasa Indonesia.',
+    params:[{name:'q', label:'Kata kunci', example:'jakarta', required:true},{name:'limit', label:'Jumlah hasil', example:'5'}] },
+  { cat:'Search', method:'GET', path:'/api/search/tiktok', title:'Search TikTok', desc:'Cari video TikTok dari kata kunci. Sumbernya kadang menolak dari IP tertentu; kalau ditolak, error-nya jelas.',
+    params:[{name:'q', label:'Kata kunci', example:'kucing lucu', required:true},{name:'limit', label:'Jumlah hasil', example:'10'}] },
+  { cat:'Tools', method:'GET', path:'/api/scrape', title:'Scrape Halaman', desc:'Ambil judul, deskripsi, gambar, video, dan isi halaman publik dari sebuah link.',
+    params:[{name:'url', label:'URL halaman', example:'https://example.com', required:true}] },
+  { cat:'Tools', method:'GET', path:'/api/v1/scrape', title:'Scrape Halaman (v1)', desc:'Versi v1 dari scrape, format respons { success, message, data }.',
+    params:[{name:'url', label:'URL halaman', example:'https://example.com', required:true}] },
+  { cat:'Data', method:'GET', path:'/api/v1/items', title:'Daftar Item', desc:'Ambil daftar item dengan pagination dan pencarian.',
+    params:[{name:'page', label:'Halaman', example:'1'},{name:'limit', label:'Per halaman', example:'10'},
+            {name:'search', label:'Cari kata', example:''},{name:'status', label:'Status (active/inactive)', example:''}] },
+  { cat:'Data', method:'POST', path:'/api/v1/items', title:'Buat Item', desc:'Buat item baru. Field title wajib.',
+    params:[], body:{title:'Catatan pertama',description:'Dibuat dari docs Revinza API',tags:['umum'],status:'active'} },
+  { cat:'Data', method:'GET', path:'/api/v1/items/:id', title:'Ambil Item', desc:'Ambil satu item dari id-nya.',
+    params:[{name:'id', label:'ID item', example:'', required:true, inPath:true}] },
+  { cat:'Data', method:'PUT', path:'/api/v1/items/:id', title:'Ganti Item', desc:'Ganti seluruh field item. Yang tidak dikirim kembali ke default.',
+    params:[{name:'id', label:'ID item', example:'', required:true, inPath:true}],
+    body:{title:'Judul baru',description:'Deskripsi baru',tags:['penting'],status:'active'} },
+  { cat:'Data', method:'PATCH', path:'/api/v1/items/:id', title:'Ubah Item', desc:'Ubah sebagian field item saja.',
+    params:[{name:'id', label:'ID item', example:'', required:true, inPath:true}], body:{status:'inactive'} },
+  { cat:'Data', method:'DELETE', path:'/api/v1/items/:id', title:'Hapus Item', desc:'Hapus item. Respons berisi data item yang baru dihapus.',
+    params:[{name:'id', label:'ID item', example:'', required:true, inPath:true}] },
+  { cat:'Canvas', method:'GET', path:'/api/canvas/quote', title:'Canvas Quote', desc:'Gambar kartu quote SVG 1080x1080 dibuat lokal. Tambah &format=svg untuk gambar langsung.',
+    params:[{name:'text', label:'Teks quote', example:'tetap semangat bro', required:true},{name:'author', label:'Penulis', example:'Revinza'}] },
+  { cat:'Canvas', method:'GET', path:'/api/canvas/profile', title:'Canvas Profile', desc:'Kartu profil SVG dari nama, username, dan bio.',
+    params:[{name:'name', label:'Nama', example:'Revinza', required:true},{name:'username', label:'Username', example:'revinza', required:true},{name:'bio', label:'Bio', example:'developer bot WhatsApp'}] },
+  { cat:'Canvas', method:'GET', path:'/api/canvas/welcome', title:'Canvas Welcome', desc:'Kartu selamat datang SVG untuk member baru.',
+    params:[{name:'name', label:'Nama member', example:'Rev', required:true},{name:'group', label:'Nama grup', example:'RevinzaBotz'}] },
+  { cat:'Canvas', method:'GET', path:'/api/canvas/lyric', title:'Canvas Lirik', desc:'Kartu lirik SVG dari judul + potongan lirik.',
+    params:[{name:'judul', label:'Judul lagu', example:'Danger Line', required:true},{name:'lirik', label:'Potongan lirik', example:'...', required:true},{name:'artis', label:'Artis', example:'Avenged Sevenfold'}] },
+  { cat:'Canvas', method:'GET', path:'/api/canvas/nowplaying', title:'Canvas Now Playing', desc:'Kartu lagu yang sedang diputar (SVG).',
+    params:[{name:'title', label:'Judul lagu', example:'Danger Line', required:true},{name:'artist', label:'Artis', example:'Avenged Sevenfold'}] },
+  { cat:'Canvas', method:'GET', path:'/api/canvas/fakecall', title:'Canvas Fake Call', desc:'Gambar layar panggilan masuk generik (SVG).',
+    params:[{name:'name', label:'Nama penelepon', example:'Revinza', required:true},{name:'duration', label:'Durasi', example:'01:23'}] },
+  { cat:'Stalker', method:'GET', path:'/api/stalker/github', title:'Stalk GitHub', desc:'Profil GitHub publik: bio, followers, repo, avatar.',
+    params:[{name:'username', label:'Username GitHub', example:'ZeusSync', required:true}] },
+  { cat:'Stalker', method:'GET', path:'/api/stalker/roblox', title:'Stalk Roblox', desc:'Profil Roblox publik: display name, avatar, friends/followers.',
+    params:[{name:'username', label:'Username/ID Roblox', example:'Builderman', required:true}] },
+  { cat:'Stalker', method:'GET', path:'/api/stalker/telegram', title:'Stalk Telegram', desc:'Info publik username Telegram dari halaman t.me.',
+    params:[{name:'username', label:'Username Telegram', example:'RevinzaHy', required:true}] },
+  { cat:'Stalker', method:'GET', path:'/api/stalker/tiktok', title:'Stalk TikTok', desc:'Profil TikTok publik. Sumbernya kadang menolak dari IP tertentu; error-nya jelas.',
+    params:[{name:'username', label:'Username TikTok', example:'tiktok', required:true}] },
+  { cat:'AI Image', method:'GET', path:'/api/ai/image', title:'AI Image', desc:'Buat gambar AI dari prompt (layanan publik Pollinations, URL gambar dikembalikan).',
+    params:[{name:'prompt', label:'Prompt gambar', example:'kucing lucu pakai hoodie', required:true},{name:'width', label:'Lebar', example:'1024'},{name:'height', label:'Tinggi', example:'1024'}] },
+  { cat:'Download', method:'GET', path:'/api/download/instagram', title:'Download Instagram', desc:'Ambil media postingan Instagram yang tampil publik. Private/login wall tidak bisa.',
+    params:[{name:'url', label:'Link Instagram', example:'https://www.instagram.com/p/xxxx/', required:true}] },
+  { cat:'Search', method:'GET', path:'/api/search/deezer', title:'Search Deezer', desc:'Cari lagu di Deezer: cover, durasi, preview audio.',
+    params:[{name:'q', label:'Judul/artis', example:'danger line', required:true},{name:'limit', label:'Jumlah hasil', example:'10'}] },
+  { cat:'Search', method:'GET', path:'/api/search/spotify', title:'Info Spotify', desc:'Info track/album Spotify dari link open.spotify.com (oEmbed resmi).',
+    params:[{name:'url', label:'Link Spotify', example:'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT', required:true}] },
+  { cat:'Tools', method:'GET', path:'/api/tools/base64', title:'Base64', desc:'Encode/decode teks ke Base64.',
+    params:[{name:'text', label:'Teks', example:'halo dunia', required:true},{name:'mode', label:'encode/decode', example:'encode'}] },
+  { cat:'Tools', method:'GET', path:'/api/tools/hash', title:'Hash', desc:'Hash teks: md5, sha1, sha256, sha512.',
+    params:[{name:'text', label:'Teks', example:'halo dunia', required:true},{name:'algo', label:'Algoritma', example:'sha256'}] },
+  { cat:'Tools', method:'GET', path:'/api/tools/uuid', title:'UUID Generator', desc:'Buat UUID acak.', params:[] },
+  { cat:'Tools', method:'GET', path:'/api/tools/password', title:'Password Generator', desc:'Buat password acak kuat.',
+    params:[{name:'length', label:'Panjang', example:'16'}] },
+  { cat:'Tools', method:'GET', path:'/api/tools/qrcode', title:'QR Code', desc:'Buat gambar QR code dari teks/link.',
+    params:[{name:'text', label:'Isi QR', example:'https://revinzabotz.eu.cc', required:true},{name:'size', label:'Ukuran px', example:'300'}] },
+  { cat:'Tools', method:'GET', path:'/api/tools/whois', title:'Whois Domain', desc:'Info domain via RDAP: registrar, status, nameserver, tanggal.',
+    params:[{name:'domain', label:'Domain', example:'revinzabotz.eu.cc', required:true}] },
+  { cat:'Tools', method:'POST', path:'/api/tools/shortlink', title:'Buat Shortlink', desc:'Bikin shortlink sendiri, redirect di /s/<code>.',
+    params:[], body:{url:'https://revinzabotz.eu.cc',custom:'rev'} },
+  { cat:'Tools', method:'GET', path:'/api/tools/shortlink', title:'Statistik Shortlink', desc:'Lihat tujuan + jumlah klik shortlink.',
+    params:[{name:'code', label:'Kode', example:'rev', required:true}] },
+  { cat:'Sistem', method:'GET', path:'/api/status', title:'Status Server', desc:'Status, uptime, total request, endpoint terlaris. Publik.', params:[], public:true },
+  { cat:'Sistem', method:'GET', path:'/api/riwayat', title:'Riwayat Hit', desc:'Total hit + endpoint terlaris. Publik.', params:[], public:true },
+  { cat:'Sistem', method:'GET', path:'/api/v1/health', title:'Health Check', desc:'Cek server hidup. Publik, tanpa API key.', params:[], public:true },
+  { cat:'Sistem', method:'GET', path:'/api/v1/', title:'Info API v1', desc:'Daftar endpoint v1.', params:[] },
+  { cat:'Sistem', method:'GET', path:'/api/v1/openapi.json', title:'OpenAPI', desc:'Spesifikasi OpenAPI 3.0, bisa diimpor ke Postman/Insomnia. Publik.', params:[], public:true },
+];
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastTimer;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+async function copyText(text, msg){
+  try { await navigator.clipboard.writeText(text); toast(msg || 'Tersalin'); }
+  catch { toast('Gagal menyalin, salin manual ya'); }
+}
+
+/* API key */
+const keyInput = $('#apiKey');
+keyInput.value = localStorage.getItem('revinza_api_key') || '';
+$('#saveKey').onclick = () => { localStorage.setItem('revinza_api_key', keyInput.value.trim()); toast('API key disimpan di browser ini'); refreshSnippets(); };
+$('#toggleKey').onclick = () => { keyInput.type = keyInput.type === 'password' ? 'text' : 'password'; };
+const apiKey = () => keyInput.value.trim();
+
+/* kategori + grid */
+const cats = ['Semua', ...new Set(ENDPOINTS.map(e => e.cat))];
+let activeCat = 'Semua';
+$('#statTotal').textContent = ENDPOINTS.length;
+$('#statCat').textContent = cats.length - 1;
+$('#baseUrl').textContent = BASE;
+$('#copyBase').onclick = () => copyText(BASE, 'Base URL tersalin');
+
+function renderTabs(){
+  $('#tabs').innerHTML = cats.map(c => {
+    const n = c === 'Semua' ? ENDPOINTS.length : ENDPOINTS.filter(e => e.cat === c).length;
+    return `<button type="button" class="tab${c === activeCat ? ' active' : ''}" data-cat="${esc(c)}">${esc(c)}<span class="n">${n}</span></button>`;
+  }).join('');
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { activeCat = b.dataset.cat; renderTabs(); renderGrid(); });
+}
+function renderGrid(){
+  const q = $('#search').value.trim().toLowerCase();
+  const list = ENDPOINTS.filter(e =>
+    (activeCat === 'Semua' || e.cat === activeCat) &&
+    (!q || (e.title + ' ' + e.path + ' ' + e.desc + ' ' + e.cat).toLowerCase().includes(q)));
+  $('#grid').innerHTML = list.length ? list.map(e => {
+    const i = ENDPOINTS.indexOf(e);
+    const qs = e.params.filter(p => !p.inPath).map(p => p.name + '=').join('&');
+    return `<article class="card">
+      <div class="row"><span class="method m-${e.method}">${e.method}</span><span class="cat">${esc(e.cat)}</span>${e.public ? '<span class="cat">· publik</span>' : ''}</div>
+      <h3>${esc(e.title)}</h3><p>${esc(e.desc)}</p>
+      <div class="path">${esc(e.path + (qs ? '?' + qs : ''))}</div>
+      <div class="actions">
+        <button type="button" class="btn small" data-try="${i}">TRY</button>
+        <button type="button" class="btn ghost small" data-copy="${i}">Salin Endpoint</button>
+      </div></article>`;
+  }).join('') : '<div class="empty">Nggak ada endpoint yang cocok. Coba kata lain.</div>';
+  document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => openTry(ENDPOINTS[+b.dataset.try]));
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+    const e = ENDPOINTS[+b.dataset.copy];
+    copyText(BASE + e.path, 'Endpoint tersalin');
+  });
+}
+$('#search').addEventListener('input', renderGrid);
+renderTabs(); renderGrid();
+
+/* modal TRY */
+let current = null, snipLang = 'cURL';
+const SNIPS = ['cURL', 'Fetch', 'Node.js', 'Python'];
+
+function fieldValues(){
+  const vals = {};
+  document.querySelectorAll('#mFields [data-param]').forEach(inp => vals[inp.dataset.param] = inp.value.trim());
+  return vals;
+}
+function buildUrl(){
+  const vals = fieldValues();
+  let path = current.path;
+  const qs = new URLSearchParams();
+  for (const p of current.params){
+    const v = vals[p.name] || '';
+    if (p.inPath) path = path.replace(':' + p.name, encodeURIComponent(v || ':' + p.name));
+    else if (v) qs.set(p.name, v);
+  }
+  const s = qs.toString();
+  return BASE + path + (s ? '?' + s : '');
+}
+function buildBody(){
+  const ta = $('#mBody');
+  return ta ? ta.value.trim() : '';
+}
+function snippet(lang){
+  const url = buildUrl(), key = apiKey() || 'API_KEY_KAMU', body = buildBody();
+  const hasBody = ['POST','PUT','PATCH'].includes(current.method) && body;
+  if (lang === 'cURL'){
+    let s = `curl${current.method !== 'GET' ? ' -X ' + current.method : ''} "${url}" \\\n  -H "x-api-key: ${key}"`;
+    if (hasBody) s += ` \\\n  -H "Content-Type: application/json" \\\n  -d '${body.replace(/\s*\n\s*/g,' ')}'`;
+    return s;
+  }
+  if (lang === 'Fetch' || lang === 'Node.js'){
+    const head = lang === 'Node.js' ? '// Node.js 18+\n' : '';
+    return head + `const res = await fetch("${url}", {\n  method: "${current.method}",\n  headers: {\n    "x-api-key": "${key}"${hasBody ? ',\n    "Content-Type": "application/json"' : ''}\n  }${hasBody ? `,\n  body: JSON.stringify(${body.replace(/\s*\n\s*/g,' ')})` : ''}\n});\nconst data = await res.json();\nconsole.log(data);`;
+  }
+  return `import requests\n\nres = requests.${current.method.toLowerCase()}(\n    "${url}",\n    headers={"x-api-key": "${key}"}${hasBody ? `,\n    json=${body.replace(/\s*\n\s*/g,' ')}` : ''}\n)\nprint(res.json())`;
+}
+function refreshSnippets(){
+  if (!current) return;
+  $('#mPath').textContent = current.method + ' ' + buildUrl().slice(BASE.length);
+  $('#snipTabs').innerHTML = SNIPS.map(l =>
+    `<button type="button" class="snip-tab${l === snipLang ? ' active' : ''}" data-lang="${l}">${l}</button>`).join('');
+  document.querySelectorAll('.snip-tab').forEach(b => b.onclick = () => { snipLang = b.dataset.lang; refreshSnippets(); });
+  $('#snipCode').textContent = snippet(snipLang);
+}
+function openTry(e){
+  current = e;
+  $('#mMethod').textContent = e.method;
+  $('#mMethod').className = 'method m-' + e.method;
+  $('#mTitle').textContent = e.title;
+  $('#mDesc').textContent = e.desc + (e.public ? ' Endpoint ini publik, tanpa API key.' : ' Wajib API key.');
+  $('#mFields').innerHTML =
+    e.params.map(p => `<div class="field"><label>${esc(p.label)} <small>(${esc(p.name)}${p.required ? ', wajib' : ''})</small></label>
+      <input data-param="${esc(p.name)}" value="${esc(p.example || '')}" placeholder="${esc(p.example || p.label)}"></div>`).join('') +
+    (e.body ? `<div class="field"><label>Body JSON</label><textarea id="mBody">${esc(JSON.stringify(e.body, null, 2))}</textarea></div>` : '');
+  document.querySelectorAll('#mFields input, #mFields textarea').forEach(inp => inp.addEventListener('input', refreshSnippets));
+  const badge = $('#respBadge'); badge.textContent = 'belum dikirim'; badge.className = 'badge';
+  $('#respCode').textContent = 'Klik “Kirim Request” buat lihat hasil aslinya di sini.';
+  $('#respAudio').innerHTML = '';
+  refreshSnippets();
+  $('#overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeTry(){ $('#overlay').classList.remove('open'); document.body.style.overflow = ''; }
+$('#mClose').onclick = closeTry;
+$('#overlay').addEventListener('click', (ev) => { if (ev.target.id === 'overlay') closeTry(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeTry(); });
+$('#mCopyUrl').onclick = () => copyText(buildUrl(), 'URL tersalin');
+$('#copySnip').onclick = () => copyText($('#snipCode').textContent, 'Kode tersalin');
+$('#copyResp').onclick = () => copyText($('#respCode').textContent, 'Response tersalin');
+
+$('#mSend').onclick = async () => {
+  const badge = $('#respBadge'), out = $('#respCode');
+  const vals = fieldValues();
+  for (const p of current.params){
+    if (p.required && !vals[p.name]){ toast('Isi dulu: ' + p.label); return; }
+  }
+  let body;
+  if (['POST','PUT','PATCH'].includes(current.method)){
+    body = buildBody();
+    if (body){ try { JSON.parse(body); } catch { toast('Body JSON-nya rusak, cek lagi'); return; } }
+  }
+  badge.textContent = 'mengirim…'; badge.className = 'badge';
+  out.textContent = 'Menunggu response server…';
+  $('#respAudio').innerHTML = '';
+  const t0 = performance.now();
+  try {
+    const res = await fetch(buildUrl(), {
+      method: current.method,
+      headers: { 'x-api-key': apiKey(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body || undefined,
+    });
+    const ms = Math.round(performance.now() - t0);
+    badge.textContent = res.status + ' · ' + ms + ' ms';
+    badge.className = 'badge ' + (res.ok ? 'ok' : 'err');
+    const type = res.headers.get('content-type') || '';
+    if (type.includes('audio')){
+      const blob = await res.blob();
+      $('#respAudio').innerHTML = `<audio controls src="${URL.createObjectURL(blob)}"></audio>`;
+      out.textContent = 'Audio MP3 diterima (' + Math.round(blob.size / 1024) + ' KB). Putar di bawah ini.';
+    } else {
+      const text = await res.text();
+      try { out.textContent = JSON.stringify(JSON.parse(text), null, 2); }
+      catch { out.textContent = text.slice(0, 8000); }
+    }
+  } catch (err) {
+    badge.textContent = 'gagal'; badge.className = 'badge err';
+    out.textContent = 'Request gagal: ' + err.message + '\nCek koneksi dan API key kamu.';
+  }
+};
+
+/* status + jam WIB */
+function fmtUptime(s){
+  if (s < 60) return s + ' dtk';
+  if (s < 3600) return Math.floor(s / 60) + ' mnt';
+  if (s < 86400) return Math.floor(s / 3600) + ' jam ' + Math.floor(s % 3600 / 60) + ' mnt';
+  return Math.floor(s / 86400) + ' hari ' + Math.floor(s % 86400 / 3600) + ' jam';
+}
+async function loadHealth(){
+  const t0 = performance.now();
+  try {
+    const res = await fetch(BASE + '/api/v1/health');
+    const j = await res.json();
+    const ms = Math.round(performance.now() - t0);
+    $('#dot').className = 'dot on'; $('#dotText').textContent = 'online';
+    $('#kvStatus').textContent = 'Online';
+    $('#kvVersion').textContent = 'v' + (j.data?.version || '-');
+    $('#kvUptime').textContent = fmtUptime(j.data?.uptimeSeconds || 0);
+    $('#statUptime').textContent = fmtUptime(j.data?.uptimeSeconds || 0);
+    $('#kvPing').textContent = ms + ' ms';
+  } catch {
+    $('#dot').className = 'dot off'; $('#dotText').textContent = 'offline';
+    $('#kvStatus').textContent = 'Tidak terjangkau';
+  }
+}
+function tickClock(){
+  $('#statClock').textContent = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+  }).format(new Date()).replace(/\./g, ':');
+}
+loadHealth(); setInterval(loadHealth, 30000);
+tickClock(); setInterval(tickClock, 1000);
+</script>
+</body>
+</html>

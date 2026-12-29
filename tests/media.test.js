@@ -1,0 +1,163 @@
+'use strict';
+// Tes tahap 2 Download/Search dengan fetch di-mock (tanpa jaringan).
+// Probe live terpisah dijalankan manual, hasilnya dilaporkan ke pemilik.
+
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+process.env.API_KEY = 'test-key-media';
+process.env.DATA_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'revinza-media-')), 'items.json');
+process.env.RATE_LIMIT_MAX = '1000';
+
+const request = require('supertest');
+const createApp = require('../src/app');
+const app = createApp();
+const KEY = { 'x-api-key': 'test-key-media' };
+
+const realFetch = global.fetch;
+function jsonRes(body, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    url: '',
+    headers: { get: () => 'application/json' },
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+    arrayBuffer: async () => Buffer.from(JSON.stringify(body)),
+  };
+}
+
+before(() => {
+  global.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('tikwm.com/api/?')) {
+      return jsonRes({ code: 0, data: {
+        id: '123', title: 'Video tes', duration: 15,
+        author: { unique_id: 'rev', nickname: 'Revinza', avatar: 'https://x/a.jpg' },
+        cover: 'https://x/c.jpg', play: 'https://x/v.mp4', wmplay: 'https://x/wm.mp4',
+        hdplay: 'https://x/hd.mp4', music: 'https://x/m.mp3',
+        music_info: { title: 'Lagu', play_url: 'https://x/m.mp3' },
+        digg_count: 10, comment_count: 2, share_count: 1, play_count: 99,
+      } });
+    }
+    if (u.includes('tikwm.com/api/feed/search')) {
+      return jsonRes({ code: 0, data: { videos: [{
+        video_id: '456', title: 'Kucing', author: { unique_id: 'rev' },
+        cover: 'https://x/c.jpg', play: '/video/media/play/456.mp4', duration: 9,
+        digg_count: 5, comment_count: 1, play_count: 50,
+      }] } });
+    }
+    if (u.includes('youtube.com/oembed')) {
+      return jsonRes({ title: 'Video YT', author_name: 'Channel', author_url: 'https://youtube.com/@c' });
+    }
+    if (u.includes('youtube.com/results')) {
+      const data = { contents: [{ videoRenderer: {
+        videoId: 'dQw4w9WgXcQ',
+        title: { runs: [{ text: 'Judul YT' }] },
+        ownerText: { runs: [{ text: 'Channel' }] },
+        lengthText: { simpleText: '3:33' },
+        viewCountText: { simpleText: '1 jt x ditonton' },
+        thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg' }] },
+      } }] };
+      const html = `<script>var ytInitialData = ${JSON.stringify(data)};</script>`;
+      return { ok: true, status: 200, url: u, headers: { get: () => 'text/html' },
+        text: async () => html, json: async () => { throw new Error('bukan json'); },
+        arrayBuffer: async () => Buffer.from(html) };
+    }
+    if (u.includes('itunes.apple.com')) {
+      return jsonRes({ resultCount: 1, results: [{
+        trackName: 'Danger Line', artistName: 'Avenged Sevenfold', collectionName: 'Nightmare',
+        primaryGenreName: 'Metal', trackTimeMillis: 329000,
+        artworkUrl100: 'https://x/100x100bb.jpg', previewUrl: 'https://x/p.m4a',
+        trackViewUrl: 'https://music.apple.com/x',
+      }] });
+    }
+    if (u.includes('lrclib.net')) {
+      return jsonRes([{ id: 1, trackName: 'Danger Line', artistName: 'Avenged Sevenfold',
+        albumName: 'Nightmare', duration: 329, instrumental: false, plainLyrics: 'baris lirik' }]);
+    }
+    if (u.includes('wikipedia.org')) {
+      return jsonRes({ query: { search: [{ title: 'Jakarta', snippet: 'Ibu kota <b>Indonesia</b>',
+        wordcount: 100, timestamp: '2026-01-01T00:00:00Z' }] } });
+    }
+    if (u.includes('example.com')) {
+      const html = '<html><head><title>Contoh</title>'
+        + '<meta property="og:image" content="https://example.com/i.jpg">'
+        + '<meta property="og:video" content="https://example.com/v.mp4"></head><body>isi</body></html>';
+      return { ok: true, status: 200, url: u, headers: { get: () => 'text/html' },
+        text: async () => html, json: async () => { throw new Error('bukan json'); },
+        arrayBuffer: async () => Buffer.from(html) };
+    }
+    throw new Error(`fetch tidak di-mock: ${u}`);
+  };
+});
+
+after(() => {
+  global.fetch = realFetch;
+  fs.rmSync(path.dirname(process.env.DATA_FILE), { recursive: true, force: true });
+});
+
+test('download tiktok legacy + v1', async () => {
+  const url = encodeURIComponent('https://www.tiktok.com/@rev/video/123');
+  const a = await request(app).get(`/api/download/tiktok?url=${url}`).set(KEY);
+  assert.equal(a.status, 200);
+  assert.equal(a.body.status, true);
+  assert.equal(a.body.result.video, 'https://x/v.mp4');
+  assert.equal(a.body.result.author.username, 'rev');
+  const b = await request(app).get(`/api/v1/download/tiktok?url=${url}`).set(KEY);
+  assert.equal(b.status, 200);
+  assert.equal(b.body.data.audio, 'https://x/m.mp3');
+});
+
+test('download youtube metadata + thumbnail, video null jujur', async () => {
+  const res = await request(app)
+    .get(`/api/v1/download/youtube?url=${encodeURIComponent('https://youtu.be/dQw4w9WgXcQ')}`).set(KEY);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.data.title, 'Video YT');
+  assert.match(res.body.data.thumbnail, /maxresdefault/);
+  assert.equal(res.body.data.video, null);
+});
+
+test('download media umum dari og tags', async () => {
+  const res = await request(app)
+    .get(`/api/download/media?url=${encodeURIComponent('https://example.com/post')}`).set(KEY);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.result.image, 'https://example.com/i.jpg');
+  assert.equal(res.body.result.video, 'https://example.com/v.mp4');
+});
+
+test('search youtube/lagu/lirik/wikipedia/tiktok', async () => {
+  const yt = await request(app).get('/api/search/youtube?q=lofi').set(KEY);
+  assert.equal(yt.body.result.results[0].id, 'dQw4w9WgXcQ');
+  const lagu = await request(app).get('/api/v1/search/lagu?q=danger%20line').set(KEY);
+  assert.equal(lagu.body.data.results[0].previewAudio, 'https://x/p.m4a');
+  assert.match(lagu.body.data.results[0].cover, /600x600/);
+  const lirik = await request(app).get('/api/search/lirik?q=danger%20line').set(KEY);
+  assert.equal(lirik.body.result.results[0].lyrics, 'baris lirik');
+  const wiki = await request(app).get('/api/v1/search/wikipedia?q=jakarta').set(KEY);
+  assert.equal(wiki.body.data.results[0].title, 'Jakarta');
+  assert.doesNotMatch(wiki.body.data.results[0].snippet, /<b>/);
+  const tt = await request(app).get('/api/search/tiktok?q=kucing').set(KEY);
+  assert.equal(tt.body.result.results[0].video, 'https://www.tikwm.com/video/media/play/456.mp4');
+});
+
+test('validasi: tanpa param 400, link salah platform 400, private host ditolak', async () => {
+  assert.equal((await request(app).get('/api/download/tiktok').set(KEY)).status, 400);
+  assert.equal((await request(app).get('/api/v1/search/youtube').set(KEY)).status, 400);
+  const salah = await request(app)
+    .get(`/api/download/tiktok?url=${encodeURIComponent('https://example.com/x')}`).set(KEY);
+  assert.equal(salah.status, 400);
+  const priv = await request(app)
+    .get(`/api/download/media?url=${encodeURIComponent('http://127.0.0.1/admin')}`).set(KEY);
+  assert.equal(priv.status, 400);
+});
+
+test('tanpa API key ditolak, ?apikey= legacy jalan', async () => {
+  assert.equal((await request(app).get('/api/search/lagu?q=x')).status, 401);
+  assert.equal((await request(app).get('/api/v1/search/lagu?q=x')).status, 401);
+  const ok = await request(app).get('/api/search/lagu?q=danger&apikey=test-key-media');
+  assert.equal(ok.status, 200);
+});

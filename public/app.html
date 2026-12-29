@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revinza API — Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Ctext x='32' y='44' font-family='Arial Black' font-size='34' fill='%23fff6e5' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<style>
+:root{--cream:#fff6e5;--paper:#fffdf7;--ink:#16130e;--muted:#6f6455;--yellow:#ffd23f;--pink:#ff9fb2;--blue:#8ecbff;--green:#8fe3b0;--purple:#c9a7ff;--shadow:5px 5px 0 var(--ink)}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--cream);color:var(--ink);
+  background-image:radial-gradient(#e8dcc3 1.4px,transparent 1.4px);background-size:22px 22px}
+a{color:inherit}button{font:inherit;cursor:pointer}
+code{font-family:ui-monospace,Consolas,monospace}
+header{position:sticky;top:0;z-index:40;background:var(--cream);border-bottom:3px solid var(--ink)}
+.bar{max-width:1060px;margin:auto;display:flex;align-items:center;gap:14px;padding:12px 16px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;text-decoration:none}
+.logo-mark{width:40px;height:40px;border:3px solid var(--ink);border-radius:12px;background:var(--ink);color:var(--cream);display:grid;place-items:center;font-size:22px}
+.logo small{display:block;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:1.5px}
+nav.top{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+nav.top a{text-decoration:none;font-weight:800;font-size:14px;padding:8px 14px;border:2.5px solid var(--ink);border-radius:999px;background:var(--paper)}
+nav.top a.active,nav.top a:hover{background:var(--yellow)}
+main{max-width:1060px;margin:auto;padding:24px 16px 120px}
+h1{font-size:clamp(28px,5vw,40px);margin:4px 0 6px;font-weight:900}
+.sub{color:#453d30;margin:0 0 22px;line-height:1.55}
+.card{border:3px solid var(--ink);border-radius:16px;background:var(--paper);box-shadow:var(--shadow);padding:20px;margin-bottom:18px}
+.card h2{margin:0 0 12px;font-size:19px}
+.btn{border:2.5px solid var(--ink);border-radius:12px;background:var(--yellow);font-weight:900;padding:11px 18px;box-shadow:3px 3px 0 var(--ink);display:inline-block;text-decoration:none;color:var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.ghost{background:var(--paper)}.btn.danger{background:var(--pink)}.btn.small{padding:7px 13px;font-size:13px}
+input,select{border:2.5px solid var(--ink);border-radius:12px;padding:11px 13px;font-size:15px;background:#fff;outline:none;font-family:inherit}
+input:focus,select:focus{box-shadow:3px 3px 0 var(--ink)}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.profile{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.avatar{width:72px;height:72px;border-radius:50%;border:3px solid var(--ink);object-fit:cover;background:var(--blue)}
+.plan{display:inline-block;font-weight:900;border:2.5px solid var(--ink);border-radius:999px;padding:3px 13px;background:var(--green);font-size:13px}
+.plan.premium{background:var(--yellow)}.plan.vip{background:var(--purple)}
+.meter{height:22px;border:3px solid var(--ink);border-radius:999px;background:#f3ead6;overflow:hidden;margin:10px 0 6px}
+.meter i{display:block;height:100%;background:repeating-linear-gradient(45deg,var(--yellow) 0 12px,#ffc61a 12px 24px);transition:width .4s}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kv div{border:2.5px solid var(--ink);border-radius:12px;padding:12px 14px;background:var(--cream)}
+.kv span{display:block;font-size:12px;font-weight:800;letter-spacing:1px;color:var(--muted);text-transform:uppercase}
+.kv b{font-size:18px;word-break:break-word}
+.keyrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:2.5px solid var(--ink);border-radius:12px;padding:12px 14px;background:var(--cream);margin-bottom:10px}
+.keyrow code{font-size:15px;font-weight:700}
+.keyrow small{color:var(--muted);font-weight:700}
+.newkey{background:var(--ink);color:var(--cream);border-radius:12px;padding:14px 16px;margin-bottom:14px;word-break:break-all;line-height:1.6}
+.newkey code{color:var(--yellow);font-size:16px}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.plan-card{border:3px solid var(--ink);border-radius:16px;background:var(--paper);box-shadow:var(--shadow);padding:22px}
+.plan-card.hot{background:var(--yellow)}
+.plan-card h3{margin:0;font-size:20px}
+.price{font-size:32px;font-weight:900;margin:10px 0 2px}
+.plan-card ul{margin:14px 0;padding-left:20px;line-height:1.9;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 8px;border-bottom:2px solid #eadfc8;vertical-align:top}
+th{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.scroll{overflow:auto}
+.notice{border:3px solid var(--ink);border-radius:16px;background:var(--pink);box-shadow:var(--shadow);padding:16px 18px;font-weight:700;margin-bottom:18px;line-height:1.55}
+.hidden{display:none}
+.bottomnav{display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:40;background:var(--paper);border:3px solid var(--ink);border-radius:18px;box-shadow:var(--shadow);padding:8px}
+.bottomnav a{flex:1;text-align:center;text-decoration:none;font-weight:900;font-size:12px;padding:7px 2px;border-radius:12px}
+.bottomnav a.active{background:var(--yellow)}
+@media(max-width:640px){nav.top{display:none}.bottomnav{display:flex}}
+.toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);z-index:80;background:var(--ink);color:var(--cream);font-weight:800;padding:12px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:.22s;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="logo" href="/"><span class="logo-mark">R</span><span>Revinza API<small>REVINZABOTZ</small></span></a>
+  <nav class="top" id="topNav"></nav>
+</div></header>
+
+<main>
+  <div id="notice" class="notice hidden"></div>
+  <div id="content"><p class="sub">Memuat…</p></div>
+</main>
+
+<nav class="bottomnav" id="bottomNav"></nav>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const page = location.pathname.replace('/', '') || 'dashboard';
+let me = null, plans = null, toastTimer;
+
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2600); }
+async function api(method, path, body){
+  const res = await fetch(path, { method, headers:{'Content-Type':'application/json'},
+    body: body ? JSON.stringify(body) : undefined });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.message || ('Error ' + res.status));
+  return j.data;
+}
+const NAV = [['/', 'Docs'], ['/dashboard','Dashboard'], ['/harga','Harga'], ['/profile','Profil']];
+function renderNav(){
+  const links = NAV.concat(me?.isOwner ? [['/owner','Owner']] : []);
+  const html = links.map(([href,label]) =>
+    `<a href="${href}" class="${location.pathname===href?'active':''}">${label}</a>`).join('');
+  $('#topNav').innerHTML = html;
+  $('#bottomNav').innerHTML = html;
+}
+function loginBox(){
+  const err = new URLSearchParams(location.search).get('error');
+  if (err === 'google-belum-diatur') showNotice('Login Google belum diatur di server. Owner perlu mengisi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET di .env, lalu restart.');
+  if (err === 'login-gagal') showNotice('Login Google gagal, coba lagi ya.');
+  return `<h1>Masuk Revinza API</h1>
+  <p class="sub">Login pakai akun Google, API key gratis langsung dibuat otomatis — kuota 250 request/hari, reset jam 00:00 WIB.</p>
+  <div class="card"><h2>Login Google</h2>
+    <p class="sub">Kami cuma mengambil nama, email, dan foto profil buat akun API kamu.</p>
+    <a class="btn" href="/auth/google">Login dengan Google</a>
+  </div>`;
+}
+function showNotice(msg){ const n=$('#notice'); n.textContent=msg; n.classList.remove('hidden'); }
+
+function quotaCard(){
+  const q = me.quota;
+  const pct = q.limit ? Math.min(100, Math.round(q.used / q.limit * 100)) : 0;
+  return `<div class="card"><h2>Kuota Hari Ini</h2>
+    <div class="meter"><i style="width:${pct}%"></i></div>
+    <div class="kv">
+      <div><span>Terpakai</span><b>${q.used.toLocaleString('id-ID')}</b></div>
+      <div><span>Sisa</span><b>${q.left.toLocaleString('id-ID')}</b></div>
+      <div><span>Limit harian</span><b>${q.limit.toLocaleString('id-ID')}</b></div>
+      <div><span>Total request</span><b>${q.total.toLocaleString('id-ID')}</b></div>
+    </div>
+    <p class="sub" style="margin:12px 0 0">Reset jam 00:00 WIB. Request gagal tidak mengurangi kuota.${q.bonusLimit ? ` Termasuk saldo limit tambahan ${q.bonusLimit.toLocaleString('id-ID')}.` : ''}</p>
+  </div>`;
+}
+function keysCard(newKey){
+  const canCustom = me.plan !== 'free';
+  return `<div class="card"><h2>API Key (${me.apiKeys.length}/${me.maxKeys})</h2>
+    ${newKey ? `<div class="newkey">API key baru kamu — simpan sekarang, hanya tampil sekali ini:<br><code id="newKeyVal">${esc(newKey)}</code><br><button class="btn small" style="margin-top:10px" onclick="copyNewKey()">Salin Key</button></div>` : ''}
+    ${me.apiKeys.map(k => `<div class="keyrow"><code>${esc(k.prefix)}</code>
+      <small>dibuat ${new Date(k.createdAt).toLocaleDateString('id-ID')}${k.lastUsedAt ? ' · terakhir dipakai ' + new Date(k.lastUsedAt).toLocaleString('id-ID') : ' · belum pernah dipakai'}</small>
+      <span style="flex:1"></span>
+      <button class="btn danger small" onclick="revokeKey('${k.id}')">Cabut</button></div>`).join('') || '<p class="sub">Belum ada API key.</p>'}
+    <div class="row" style="margin-top:14px">
+      ${canCustom ? '<input id="customKey" placeholder="kata custom (opsional) — jadi revinza_kata" style="flex:1;min-width:200px">' : ''}
+      <button class="btn" onclick="createKey()">Buat API Key</button>
+      <a class="btn ghost" href="/">Coba di Docs</a>
+    </div>
+    <p class="sub" style="margin:12px 0 0">Pakai lewat header <code>x-api-key</code> atau <code>?apikey=</code> di URL.${canCustom ? '' : ' Key custom khusus Premium/VIP.'}</p>
+  </div>`;
+}
+window.copyNewKey = async () => { await navigator.clipboard.writeText($('#newKeyVal').textContent); toast('API key tersalin'); };
+window.createKey = async () => {
+  try {
+    const custom = $('#customKey')?.value.trim();
+    const data = await api('POST', '/api/me/keys', custom ? { custom } : {});
+    toast('API key dibuat');
+    await loadMe(); render(data.key);
+  } catch (e) { toast(e.message); }
+};
+window.revokeKey = async (id) => {
+  if (!confirm('Cabut API key ini? Aplikasi yang memakainya langsung berhenti.')) return;
+  try { await api('DELETE', '/api/me/keys/' + id); toast('API key dicabut'); await loadMe(); render(); }
+  catch (e) { toast(e.message); }
+};
+window.logout = async () => { await api('POST', '/auth/logout'); location.href = '/dashboard'; };
+window.saveName = async () => {
+  try { me = await api('PATCH', '/api/me', { name: $('#nameInput').value }); toast('Nama disimpan'); render(); }
+  catch (e) { toast(e.message); }
+};
+
+function dashboardPage(newKey){
+  return `<h1>Dashboard</h1><p class="sub">Halo, <b>${esc(me.name)}</b>. Ini API key dan kuota kamu.</p>
+    ${quotaCard()}${keysCard(newKey)}`;
+}
+function profilePage(){
+  const exp = me.planExpiresAt ? new Date(me.planExpiresAt).toLocaleDateString('id-ID', {day:'numeric',month:'long',year:'numeric'}) : 'selamanya';
+  return `<h1>Profil</h1><p class="sub">Akun Revinza API kamu.</p>
+  <div class="card"><div class="profile">
+    ${me.picture ? `<img class="avatar" src="${esc(me.picture)}" alt="">` : '<div class="avatar"></div>'}
+    <div><div style="font-size:22px;font-weight:900">${esc(me.name)}</div>
+    <div class="sub" style="margin:2px 0 8px">${esc(me.email)}</div>
+    <span class="plan ${me.plan}">${esc(me.planLabel)}${me.isOwner ? ' · Owner' : ''}</span></div>
+  </div></div>
+  <div class="card"><h2>Detail Akun</h2><div class="kv">
+    <div><span>Paket</span><b>${esc(me.planLabel)}</b></div>
+    <div><span>Masa aktif</span><b>${exp}</b></div>
+    <div><span>Member sejak</span><b>${new Date(me.createdAt).toLocaleDateString('id-ID')}</b></div>
+    <div><span>Login terakhir</span><b>${new Date(me.lastLoginAt).toLocaleString('id-ID')}</b></div>
+  </div></div>
+  ${quotaCard()}
+  <div class="card"><h2>Nama Tampilan</h2>
+    <div class="row"><input id="nameInput" value="${esc(me.name)}" style="flex:1;min-width:200px">
+    <button class="btn" onclick="saveName()">Simpan</button>
+    <button class="btn danger" onclick="logout()">Logout</button></div>
+  </div>`;
+}
+function hargaPage(){
+  const fmt = (n) => n === 0 ? 'Rp0' : 'Rp' + n.toLocaleString('id-ID');
+  const card = (key, hot) => { const p = plans[key]; return `<div class="plan-card${hot ? ' hot' : ''}">
+    <h3>${p.label}</h3><div class="price">${fmt(p.price)}</div><div class="sub" style="margin:0">per bulan</div>
+    <ul><li>${p.dailyQuota.toLocaleString('id-ID')} request/hari</li>
+    <li>${p.maxKeys} API key</li>
+    <li>${key === 'free' ? 'Key otomatis' : 'Key custom revinza_kata'}</li>
+    <li>Semua endpoint</li></ul>
+    ${me?.plan === key ? '<span class="plan">Paket kamu sekarang</span>'
+      : key === 'free' ? '<a class="btn ghost" href="/dashboard">Mulai Gratis</a>'
+      : '<a class="btn" href="https://t.me/RevinzaHy" target="_blank" rel="noopener">Beli via Telegram</a>'}
+  </div>`; };
+  return `<h1>Harga</h1><p class="sub">Kuota reset jam 00:00 WIB. Pembayaran otomatis QRIS menyusul — sementara pembelian Premium/VIP lewat Telegram owner, paket langsung diaktifkan dari panel owner.</p>
+  <div class="plans">${card('free')}${card('premium', true)}${card('vip')}</div>`;
+}
+async function ownerPage(){
+  const s = await api('GET', '/api/owner/stats');
+  return `<h1>Panel Owner</h1><p class="sub">Statistik dan pengaturan user Revinza API.</p>
+  <div class="card"><h2>Statistik</h2><div class="kv">
+    <div><span>Total user</span><b>${s.totalUsers}</b></div>
+    <div><span>Free / Premium / VIP</span><b>${s.byPlan.free} / ${s.byPlan.premium} / ${s.byPlan.vip}</b></div>
+    <div><span>Request hari ini</span><b>${s.requestsToday.toLocaleString('id-ID')}</b></div>
+    <div><span>Total request</span><b>${s.requestsTotal.toLocaleString('id-ID')}</b></div>
+  </div>
+  ${s.topEndpoints.length ? `<h2 style="margin-top:20px">Endpoint Terlaris</h2><div class="scroll"><table>
+    <tr><th>Endpoint</th><th>Hit</th></tr>
+    ${s.topEndpoints.map(e => `<tr><td><code>${esc(e.endpoint)}</code></td><td>${e.hits}</td></tr>`).join('')}
+  </table></div>` : ''}
+  </div>
+  <div class="card"><h2>Atur Paket / Tambah Limit</h2>
+    <div class="row">
+      <input id="ownEmail" placeholder="email user" style="flex:1;min-width:200px">
+      <select id="ownPlan"><option value="free">Free</option><option value="premium">Premium</option><option value="vip">VIP</option></select>
+      <input id="ownMonths" type="number" value="1" min="1" max="36" style="width:90px" title="bulan">
+      <button class="btn" onclick="ownerPlan()">Atur Paket</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <input id="ownAmount" type="number" value="50" min="1" max="100000" style="width:140px" title="jumlah limit">
+      <button class="btn ghost" onclick="ownerLimit()">Tambah Limit ke Email di Atas</button>
+    </div>
+    <p class="sub" style="margin:12px 0 0">Email yang belum pernah login juga bisa dikasih paket/limit dulu — aktif pas dia login Google.</p>
+  </div>
+  <div class="card"><h2>Daftar User</h2><div class="scroll"><table>
+    <tr><th>User</th><th>Paket</th><th>Kuota hari ini</th><th>Total</th><th>Key</th></tr>
+    ${s.users.map(u => `<tr><td><b>${esc(u.name)}</b><br><small>${esc(u.email)}</small></td>
+      <td>${esc(u.planLabel)}${u.planExpiresAt ? '<br><small>s.d. ' + new Date(u.planExpiresAt).toLocaleDateString('id-ID') + '</small>' : ''}</td>
+      <td>${u.quota.used}/${u.quota.limit}</td><td>${u.quota.total}</td><td>${u.apiKeys.length}</td></tr>`).join('')
+      || '<tr><td colspan="5">Belum ada user.</td></tr>'}
+  </table></div></div>`;
+}
+window.ownerPlan = async () => {
+  try {
+    const r = await api('POST', '/api/owner/plan', { email: $('#ownEmail').value, plan: $('#ownPlan').value, months: +$('#ownMonths').value });
+    toast(r.pending ? 'Tersimpan, aktif saat user login' : 'Paket diatur');
+    render();
+  } catch (e) { toast(e.message); }
+};
+window.ownerLimit = async () => {
+  try {
+    const r = await api('POST', '/api/owner/limit', { email: $('#ownEmail').value, amount: +$('#ownAmount').value });
+    toast(r.pending ? 'Tersimpan, aktif saat user login' : 'Limit ditambah');
+    render();
+  } catch (e) { toast(e.message); }
+};
+
+async function loadMe(){
+  try { me = await api('GET', '/api/me'); } catch { me = null; }
+}
+async function render(newKey){
+  renderNav();
+  const el = $('#content');
+  try {
+    if (page === 'harga'){ el.innerHTML = hargaPage(); return; }
+    if (!me){ el.innerHTML = loginBox(); return; }
+    if (page === 'profile') el.innerHTML = profilePage();
+    else if (page === 'owner') el.innerHTML = me.isOwner ? await ownerPage()
+      : '<h1>Panel Owner</h1><p class="sub">Halaman ini khusus owner.</p>';
+    else el.innerHTML = dashboardPage(newKey);
+  } catch (e) { el.innerHTML = `<div class="notice">${esc(e.message)}</div>`; }
+}
+(async () => {
+  plans = await api('GET', '/api/plans').catch(() => null);
+  await loadMe();
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const newKey = hash.get('newkey');
+  if (newKey) history.replaceState(null, '', location.pathname);
+  render(newKey);
+})();
+</script>
+</body>
+</html>
