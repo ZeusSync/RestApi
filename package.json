@@ -22,5 +22,5 @@
     "start": "node index.js",
     "test": "node --test tests/api.test.js tests/auth.test.js tests/media.test.js tests/extra.test.js tests/legal.test.js"
   },
-  "version": "2.3.0"
+  "version": "2.3.1"
 }

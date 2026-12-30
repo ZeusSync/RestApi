@@ -129,7 +129,7 @@ test('ai image + deezer + spotify info', async () => {
 
 test('status + riwayat publik, checkout manual + owner paid', async () => {
   const st = await request(app).get('/api/status');
-  assert.equal(st.status, 200); assert.equal(st.body.data.version, '2.3.0');
+  assert.equal(st.status, 200); assert.equal(st.body.data.version, require('../package.json').version);
   const agent = request.agent(app);
   await agent.post('/auth/dev').send({ email: 'buyer@revinza.local', name: 'Buyer' });
   const order = await agent.post('/api/checkout').send({ type: 'limit', amount: 100 });
