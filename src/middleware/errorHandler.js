@@ -5,7 +5,7 @@ const ApiError = require('../utils/ApiError');
 
 // 404 untuk route yang tidak ada.
 function notFound(req, res) {
-  const legacy = /^\/api\/(maknalagu|kacaurus|ai|tts|dangerline|dongengline|download|search|canvas|stalker|tools|scrape)/.test(req.path);
+  const legacy = /^\/api\/(maknalagu|kacaurus|ai|tts|dangerline|dongengline|download|search|canvas|play|stalker|tools|scrape)/.test(req.path);
   if (legacy) {
     return res.status(404).json({
       status: false,
@@ -40,7 +40,7 @@ function errorHandler(err, req, res, next) {
   if (statusCode >= 500) console.error('[error]', req.method, req.originalUrl, err);
 
   // Endpoint lama: bentuk error legacy, pesan jujur untuk 4xx/503.
-  if (/^\/api\/(maknalagu|kacaurus|ai|tts|dangerline|dongengline|download|search|canvas|stalker|tools|scrape)/.test(req.path)) {
+  if (/^\/api\/(maknalagu|kacaurus|ai|tts|dangerline|dongengline|download|search|canvas|play|stalker|tools|scrape)/.test(req.path)) {
     return res.status(statusCode).json({
       status: false,
       creator: config.creator,

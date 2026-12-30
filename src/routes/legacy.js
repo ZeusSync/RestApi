@@ -10,6 +10,9 @@ const { legacyLimiter } = require('../middleware/rateLimit');
 // Endpoint versi 1, dipertahankan apa adanya.
 const router = express.Router();
 
+// Stream audio bertanda tangan: tanpa API key/kuota, tanda tangan HMAC yang menjaga.
+router.get('/download/lagu/audio', media.playAudio);
+
 router.use(requireApiKeyLegacy, legacyLimiter);
 
 router.get('/maknalagu', controller.maknalagu);
@@ -24,6 +27,8 @@ router.get('/scrape', controller.scrape);
 router.get('/download/tiktok', media.tiktok);
 router.get('/download/youtube', media.youtube);
 router.get('/download/media', media.media);
+router.get('/download/lagu', media.playLagu);
+router.get('/play', media.playLagu); // alias pendek buat bot
 router.get('/search/youtube', media.searchYoutube);
 router.get('/search/lagu', media.searchLagu);
 router.get('/search/lirik', media.searchLirik);

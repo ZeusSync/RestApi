@@ -310,6 +310,8 @@ const ENDPOINTS = [
     params:[{name:'url', label:'Link TikTok', example:'https://www.tiktok.com/@tiktok/video/7106594312292453675', required:true}] },
   { cat:'Download', method:'GET', path:'/api/download/youtube', title:'Download YouTube', desc:'Metadata video YouTube: judul, channel, thumbnail HD, link embed. YouTube tidak memberi link file langsung secara publik.',
     params:[{name:'url', label:'Link YouTube', example:'https://youtu.be/dQw4w9WgXcQ', required:true}] },
+  { cat:'Download', method:'GET', path:'/api/download/lagu', title:'Play Lagu Full', desc:'Cari lagu dan ambil audio FULL (bukan preview 30 detik): judul, artis, durasi, thumbnail, link audio siap kirim ke WhatsApp. Alias: /api/play. Maks 15 menit / 25 MB.',
+    params:[{name:'q', label:'Judul lagu + artis', example:'dear god avenged sevenfold', required:true}] },
   { cat:'Download', method:'GET', path:'/api/download/media', title:'Ambil Media dari Link', desc:'Ambil gambar/video dari halaman publik apa pun (og:image, og:video, media di halaman).',
     params:[{name:'url', label:'URL halaman', example:'https://example.com', required:true}] },
   { cat:'Search', method:'GET', path:'/api/search/youtube', title:'Search YouTube', desc:'Cari video YouTube: judul, channel, durasi, views, thumbnail.',

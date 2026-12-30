@@ -5,6 +5,7 @@
 
 const downloadService = require('../services/downloadService');
 const searchService = require('../services/searchService');
+const playService = require('../services/playService');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { sendSuccess, sendLegacy, sendLegacyError } = require('../utils/response');
@@ -16,8 +17,9 @@ function wrap(legacy, message, run, contoh) {
       return legacy ? sendLegacy(res, data) : sendSuccess(res, 200, message, data);
     } catch (e) {
       const badParam = /^(isi parameter|parameter q kepanjangan|URL tidak valid|Link bukan|Hanya URL|Alamat lokal)/.test(e.message);
-      if (legacy) return sendLegacyError(res, badParam ? 400 : 422, e.message);
-      throw new ApiError(badParam ? 400 : 422, e.message, badParam ? 'BAD_REQUEST' : 'UPSTREAM_FAILED');
+      const status = e.statusCode || (badParam ? 400 : 422);
+      if (legacy) return sendLegacyError(res, status, e.message);
+      throw new ApiError(status, e.message, badParam ? 'BAD_REQUEST' : 'UPSTREAM_FAILED');
     }
   });
 }
@@ -50,6 +52,20 @@ const searchLirik = (legacy) => wrap(legacy, 'Hasil pencarian lirik',
   (req) => searchService.lirikSearch(needQuery(req, '?q=danger line avenged sevenfold'), req.query.limit));
 const searchWikipedia = (legacy) => wrap(legacy, 'Hasil pencarian Wikipedia',
   (req) => searchService.wikipediaSearch(needQuery(req, '?q=jakarta'), req.query.limit));
+const playLagu = (legacy) => wrap(legacy, 'Lagu full siap diputar',
+  (req) => playService.playLagu(req, needQuery(req, '?q=dear god avenged sevenfold')));
+// Stream audio proxy bertanda tangan (tanpa API key, tanda tangan yang menjaga).
+const playAudio = asyncHandler(async (req, res) => {
+  const { id, exp, sig } = req.query;
+  if (!playService.verifySign(id, exp, sig)) {
+    return sendLegacyError(res, 403, 'Link audio tidak valid/kedaluwarsa, minta lagi lewat /api/download/lagu?q=...');
+  }
+  try { return await playService.streamAudio(id, req, res); }
+  catch (e) {
+    if (res.headersSent) return undefined;
+    return sendLegacyError(res, e.statusCode || 503, e.message);
+  }
+});
 const searchTiktok = (legacy) => wrap(legacy, 'Hasil pencarian TikTok',
   (req) => searchService.tiktokSearch(needQuery(req, '?q=kucing lucu'), req.query.limit));
 
@@ -58,12 +74,12 @@ module.exports = {
     tiktok: tiktok(true), youtube: youtube(true), media: media(true),
     searchYoutube: searchYoutube(true), searchLagu: searchLagu(true),
     searchLirik: searchLirik(true), searchWikipedia: searchWikipedia(true),
-    searchTiktok: searchTiktok(true),
+    searchTiktok: searchTiktok(true), playLagu: playLagu(true), playAudio,
   },
   v1: {
     tiktok: tiktok(false), youtube: youtube(false), media: media(false),
     searchYoutube: searchYoutube(false), searchLagu: searchLagu(false),
     searchLirik: searchLirik(false), searchWikipedia: searchWikipedia(false),
-    searchTiktok: searchTiktok(false),
+    searchTiktok: searchTiktok(false), playLagu: playLagu(false), playAudio,
   },
 };

@@ -110,6 +110,21 @@ module.exports = [
   {
     "cat": "Download",
     "method": "GET",
+    "path": "/api/download/lagu",
+    "title": "Play Lagu Full",
+    "desc": "Cari lagu dan ambil audio FULL (bukan preview 30 detik): judul, artis, durasi, thumbnail, link audio siap kirim ke WhatsApp. Alias: /api/play. Maks 15 menit / 25 MB.",
+    "params": [
+      {
+        "name": "q",
+        "label": "Judul lagu + artis",
+        "example": "dear god avenged sevenfold",
+        "required": true
+      }
+    ]
+  },
+  {
+    "cat": "Download",
+    "method": "GET",
     "path": "/api/download/media",
     "title": "Ambil Media dari Link",
     "desc": "Ambil gambar/video dari halaman publik apa pun (og:image, og:video, media di halaman).",

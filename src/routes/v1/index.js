@@ -56,6 +56,7 @@ router.get('/', (req, res) => sendSuccess(res, 200, 'Revinza API v1', {
     'GET    /api/v1/download/tiktok?url=',
     'GET    /api/v1/download/youtube?url=',
     'GET    /api/v1/download/media?url=',
+    'GET    /api/v1/download/lagu?q=',
     'GET    /api/v1/search/youtube?q=',
     'GET    /api/v1/search/lagu?q=',
     'GET    /api/v1/search/lirik?q=',
@@ -77,6 +78,8 @@ router.get('/scrape', asyncHandler(async (req, res) => {
 router.get('/download/tiktok', media.tiktok);
 router.get('/download/youtube', media.youtube);
 router.get('/download/media', media.media);
+router.get('/download/lagu', media.playLagu);
+router.get('/play', media.playLagu);
 router.get('/search/youtube', media.searchYoutube);
 router.get('/search/lagu', media.searchLagu);
 router.get('/search/lirik', media.searchLirik);

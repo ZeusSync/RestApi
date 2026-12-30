@@ -91,6 +91,23 @@ before(() => {
         text: async () => html, json: async () => { throw new Error('bukan json'); },
         arrayBuffer: async () => Buffer.from(html) };
     }
+    if (u.includes('youtubei/v1/player')) {
+      return jsonRes({
+        playabilityStatus: { status: 'OK' },
+        videoDetails: { title: 'Judul YT', author: 'Channel', lengthSeconds: '213' },
+        streamingData: { adaptiveFormats: [
+          { mimeType: 'audio/webm; codecs="opus"', bitrate: 160000, contentLength: '3000000', url: 'https://x/audio.webm' },
+          { mimeType: 'audio/mp4; codecs="mp4a.40.2"', bitrate: 130000, contentLength: '3400000', url: 'https://x/audio.m4a' },
+        ] },
+      });
+    }
+    if (u.includes('x/audio.m4a')) {
+      const buf = Buffer.from('fake-m4a-audio-full');
+      return { ok: true, status: 200, url: u,
+        headers: { get: (h) => ({ 'content-type': 'audio/mp4', 'content-length': String(buf.length) })[String(h).toLowerCase()] || null },
+        body: new ReadableStream({ start(c) { c.enqueue(buf); c.close(); } }),
+        text: async () => '', json: async () => ({}), arrayBuffer: async () => buf };
+    }
     throw new Error(`fetch tidak di-mock: ${u}`);
   };
 });
@@ -160,4 +177,22 @@ test('tanpa API key ditolak, ?apikey= legacy jalan', async () => {
   assert.equal((await request(app).get('/api/v1/search/lagu?q=x')).status, 401);
   const ok = await request(app).get('/api/search/lagu?q=danger&apikey=test-key-media');
   assert.equal(ok.status, 200);
+});
+
+test('play lagu full: JSON + stream proxy bertanda tangan', async () => {
+  const res = await request(app).get('/api/download/lagu?q=judul%20yt').set(KEY);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.result.full, true);
+  assert.equal(res.body.result.durationSeconds, 213);
+  assert.equal(res.body.result.mimeType, 'audio/mp4');
+  const audioPath = new URL(res.body.result.audioUrl).pathname
+    + new URL(res.body.result.audioUrl).search;
+  const stream = await request(app).get(audioPath); // tanpa API key, tanda tangan menjaga
+  assert.equal(stream.status, 200);
+  assert.match(stream.headers['content-type'], /audio\/mp4/);
+  assert.equal(stream.body.toString(), 'fake-m4a-audio-full');
+  const palsu = await request(app).get('/api/download/lagu/audio?id=dQw4w9WgXcQ&exp=9999999999&sig=palsu');
+  assert.equal(palsu.status, 403);
+  const alias = await request(app).get('/api/play?q=judul%20yt').set(KEY);
+  assert.equal(alias.status, 200);
 });

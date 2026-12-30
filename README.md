@@ -254,6 +254,7 @@ Parameter salah → `400`, sumber gagal → `422` dengan pesan jelas.
 | `GET /api/download/youtube` | `url` link YouTube | judul, channel, thumbnail HD, embedUrl (tanpa link file langsung — YouTube tidak menyediakannya secara publik) |
 | `GET /api/download/media` | `url` halaman publik | gambar/video dari og tags + media di halaman |
 | `GET /api/search/youtube` | `q`, `limit` maks 25 | video: judul, channel, durasi, views, thumbnail |
+| `GET /api/download/lagu` (alias `/api/play`) | `q` judul+artis | lagu FULL: judul, artis, durasi, thumbnail, `audioUrl` proxy bertanda tangan 2 jam (maks 15 menit/25 MB) |
 | `GET /api/search/lagu` | `q`, `limit` | lagu: artis, album, cover, preview audio 30 detik |
 | `GET /api/search/lirik` | `q`, `limit` | lirik lengkap (LRCLIB) |
 | `GET /api/search/wikipedia` | `q`, `limit` | artikel Wikipedia bahasa Indonesia |
