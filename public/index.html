@@ -170,7 +170,7 @@ audio{width:100%;margin-top:6px}
 
   <section class="keybox">
     <h2>API Key kamu</h2>
-    <p>Tempel API key di sini biar tombol TRY bisa jalan. Key cuma disimpan di browser kamu sendiri (localStorage), nggak dikirim ke mana-mana selain ke API ini sebagai header <code>x-api-key</code>.</p>
+    <p id="keyHint">Sudah login Google? Tombol TRY otomatis pakai akun kamu, nggak perlu tempel key. Belum login, <a href="/dashboard">login dulu di dashboard</a> atau tempel API key di sini. Key manual cuma disimpan di browser kamu sendiri (localStorage).</p>
     <div class="keyrow">
       <input id="apiKey" type="password" placeholder="Tempel API key…" autocomplete="off">
       <button class="btn ghost" id="toggleKey" type="button">Lihat</button>
@@ -361,6 +361,16 @@ keyInput.value = localStorage.getItem('revinza_api_key') || '';
 $('#saveKey').onclick = () => { localStorage.setItem('revinza_api_key', keyInput.value.trim()); toast('API key disimpan di browser ini'); refreshSnippets(); };
 $('#toggleKey').onclick = () => { keyInput.type = keyInput.type === 'password' ? 'text' : 'password'; };
 const apiKey = () => keyInput.value.trim();
+let loggedInUser = null;
+fetch(BASE + '/api/me', { credentials: 'same-origin' })
+  .then(r => r.ok ? r.json() : null)
+  .then(j => {
+    if (j && j.data) {
+      loggedInUser = j.data;
+      $('#keyHint').innerHTML = 'Login sebagai <b>' + esc(j.data.email || j.data.name || 'user') + '</b> (' + esc(j.data.plan || 'free') + '). Tombol TRY otomatis pakai akun kamu, kuota kepotong dari paketmu. Key manual di bawah cuma kalau mau pakai key lain.';
+    }
+  })
+  .catch(() => {});
 
 /* kategori + grid */
 const cats = ['Semua', ...new Set(ENDPOINTS.map(e => e.cat))];
@@ -487,6 +497,12 @@ $('#mSend').onclick = async () => {
     body = buildBody();
     if (body){ try { JSON.parse(body); } catch { toast('Body JSON-nya rusak, cek lagi'); return; } }
   }
+  if (!current.public && !apiKey() && !loggedInUser){
+    badge.textContent = 'belum login'; badge.className = 'badge err';
+    out.innerHTML = 'Endpoint ini wajib API key.\n\nKamu belum login, jadi TRY belum bisa jalan.\nLogin Google dulu di dashboard, habis itu TRY otomatis pakai akun kamu tanpa tempel key:\n' + BASE + '/dashboard';
+    toast('Login dulu ya, klik link dashboard di response');
+    return;
+  }
   badge.textContent = 'mengirim…'; badge.className = 'badge';
   out.textContent = 'Menunggu response server…';
   $('#respAudio').innerHTML = '';
@@ -494,7 +510,8 @@ $('#mSend').onclick = async () => {
   try {
     const res = await fetch(buildUrl(), {
       method: current.method,
-      headers: { 'x-api-key': apiKey(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      credentials: 'same-origin',
+      headers: { ...(apiKey() ? { 'x-api-key': apiKey() } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body || undefined,
     });
     const ms = Math.round(performance.now() - t0);

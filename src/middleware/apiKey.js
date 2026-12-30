@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const config = require('../config/env');
 const ApiError = require('../utils/ApiError');
 const userService = require('../services/userService');
+const session = require('../services/sessionService');
 const { sendLegacyError } = require('../utils/response');
 
 function keysMatch(given, expected) {
@@ -30,35 +31,60 @@ function extractKey(req) {
  * Kalau API_KEY kosong dan REQUIRE_API_KEY tidak aktif, endpoint terbuka
  * (perilaku lama), tapi key user yang dikirim tetap dihitung kuotanya.
  */
+function consumeAsUser(req, res, user, record) {
+  const endpoint = `${req.method} ${req.baseUrl || ''}${req.path}`;
+  const quota = userService.consumeQuota(user, endpoint);
+  if (!quota) {
+    return { ok: false, status: 429, message: 'Kuota harian habis, reset jam 00:00 WIB. Naik paket atau tambah limit di halaman Harga.' };
+  }
+  if (record) record.lastUsedAt = new Date().toISOString();
+  res.set({
+    'X-Quota-Limit': quota.limit,
+    'X-Quota-Used': quota.used,
+    'X-Quota-Left': quota.left,
+  });
+  res.on('finish', () => {
+    if (res.statusCode >= 400) userService.refundQuota(user, endpoint);
+  });
+  req.apiUser = user;
+  return { ok: true };
+}
+
+// Sesi login docs (cookie) hanya diterima dari origin sendiri supaya
+// situs lain tidak bisa memakai sesi user buat nembak API (CSRF).
+// Request non-browser tanpa Origin/Referer tetap boleh: cookie-nya
+// sendiri sudah bukti login, sama seperti key yang ditempel manual.
+function sessionFromOwnOrigin(req) {
+  const source = req.get('origin') || req.get('referer');
+  if (source) {
+    try {
+      if (new URL(source).host !== req.get('host')) return null;
+    } catch { return null; }
+  }
+  const payload = session.readSession(req);
+  return payload ? userService.getById(payload.uid) : null;
+}
+
 function authenticate(req, res, legacy) {
   const key = extractKey(req);
   if (config.apiKey && keysMatch(key, config.apiKey)) return { ok: true };
 
   const found = userService.findByApiKey(key);
-  if (found) {
-    const endpoint = `${req.method} ${req.baseUrl || ''}${req.path}`;
-    const quota = userService.consumeQuota(found.user, endpoint);
-    if (!quota) {
-      return { ok: false, status: 429, message: 'Kuota harian habis, reset jam 00:00 WIB. Naik paket atau tambah limit di halaman Harga.' };
-    }
-    found.record.lastUsedAt = new Date().toISOString();
-    res.set({
-      'X-Quota-Limit': quota.limit,
-      'X-Quota-Used': quota.used,
-      'X-Quota-Left': quota.left,
-    });
-    res.on('finish', () => {
-      if (res.statusCode >= 400) userService.refundQuota(found.user, endpoint);
-    });
-    req.apiUser = found.user;
-    return { ok: true };
+  if (found) return consumeAsUser(req, res, found.user, found.record);
+
+  // TRY di docs: user yang sudah login Google tidak perlu menempel key,
+  // sesi loginnya dipakai dan kuota paketnya yang kepotong. Key salah
+  // yang sengaja dikirim tetap ditolak, tidak ditutupi sesi.
+  if (!key) {
+    const user = sessionFromOwnOrigin(req);
+    if (user) return consumeAsUser(req, res, user, null);
   }
 
   if (!config.apiKey && !config.requireApiKey) return { ok: true };
   return {
     ok: false,
     status: 401,
-    message: legacy ? 'apikey salah atau belum diisi' : 'API key salah atau belum diisi. Login Google di /dashboard buat dapat key gratis.',
+    message: legacy ? 'apikey salah atau belum diisi. Login Google di /dashboard, TRY di docs otomatis pakai akun kamu.' : 'API key salah atau belum diisi. Login Google di /dashboard buat dapat key gratis.',
   };
 }
 

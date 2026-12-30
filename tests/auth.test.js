@@ -120,3 +120,23 @@ test('cabut key -> key tidak bisa dipakai lagi', async () => {
   assert.equal(res.status, 200);
   assert.equal((await request(app).get('/api/v1/items').set('x-api-key', 'revinza_botku')).status, 401);
 });
+
+test('TRY docs: sesi login bisa akses endpoint tanpa tempel key, kuota kepotong', async () => {
+  const sebelum = await request(app).get('/api/me').set('Cookie', userCookie);
+  const res = await request(app).get('/api/v1/items').set('Cookie', userCookie);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers['x-quota-used'], String(sebelum.body.data.quota.used + 1));
+  const legacy = await request(app).get('/api/dangerline').set('Cookie', userCookie);
+  assert.equal(legacy.status, 200);
+  assert.equal(legacy.body.status, true);
+});
+
+test('sesi dari origin lain ditolak, key salah tidak ditutupi sesi', async () => {
+  const asing = await request(app).get('/api/v1/items')
+    .set('Cookie', userCookie).set('Origin', 'https://situs-jahat.example');
+  assert.equal(asing.status, 401);
+  const salah = await request(app).get('/api/v1/items')
+    .set('Cookie', userCookie).set('x-api-key', 'key-ngawur');
+  assert.equal(salah.status, 401);
+  assert.equal((await request(app).get('/api/dangerline')).status, 401);
+});
