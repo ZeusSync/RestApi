@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23a5f3fc'/%3E%3Cstop offset='.55' stop-color='%2393c5fd'/%3E%3Cstop offset='1' stop-color='%235eead4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='44' font-family='Arial Black' font-size='34' fill='%230b1026' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
 <style>
 :root{
-  --ink:#f4f7ff; --muted:rgba(226,235,255,.72); --dim:rgba(226,235,255,.55);
+  --ink:#f4f7ff; --muted:rgba(235,242,255,.88); --dim:rgba(226,235,255,.70);
   --glass:rgba(255,255,255,.10); --glass2:rgba(255,255,255,.16); --glass3:rgba(255,255,255,.22);
   --line:rgba(255,255,255,.28); --line2:rgba(255,255,255,.45);
   --accent:#5eead4; --accent2:#93c5fd; --violet:#c4b5fd; --pink:#f9a8d4; --yellow:#fde68a; --green:#6ee7b7;
@@ -54,10 +54,10 @@ nav.top a.active{background:linear-gradient(135deg,rgba(255,255,255,.92),rgba(18
 .btn.danger{background:linear-gradient(135deg,rgba(255,255,255,.92),rgba(249,168,212,.9))}
 .btn.small{padding:7px 14px;font-size:13px}
 .glass,.card,.panel,.hero,.keybox,.modal,.plan-card,.notice{
-  background:linear-gradient(150deg,rgba(255,255,255,.17),rgba(255,255,255,.06) 55%,rgba(255,255,255,.10));
-  border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+  background:linear-gradient(150deg,rgba(255,255,255,.22),rgba(255,255,255,.10) 55%,rgba(255,255,255,.14));
+  border:1px solid var(--line2);border-radius:var(--radius);box-shadow:var(--shadow);
   -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
-input,select,textarea{color:var(--ink);background:rgba(10,16,38,.38);border:1px solid var(--line);border-radius:14px;
+input,select,textarea{color:var(--ink);background:rgba(10,16,38,.55);border:1px solid var(--line);border-radius:14px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.14);outline:none;font-family:inherit}
 input::placeholder,textarea::placeholder{color:var(--dim)}
 input:focus,select:focus,textarea:focus{border-color:rgba(94,234,212,.75);box-shadow:0 0 0 3px rgba(94,234,212,.22),inset 0 1px 0 rgba(255,255,255,.2)}
@@ -160,19 +160,26 @@ let me = null, plans = null, toastTimer;
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2600); }
 async function api(method, path, body){
-  const res = await fetch(path, { method, headers:{'Content-Type':'application/json'},
+  const res = await fetch(path, { method, credentials:'same-origin', headers:{'Content-Type':'application/json'},
     body: body ? JSON.stringify(body) : undefined });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.message || ('Error ' + res.status));
   return j.data;
 }
-const NAV = [['/', 'Docs'], ['/dashboard','Dashboard'], ['/harga','Harga'], ['/profile','Profil']];
+const ICONS = {
+  '/':'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>',
+  '/dashboard':'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M17 6l2.5 2.5M14 9l2 2"/></svg>',
+  '/harga':'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l9 9-8 8-9-9z"/><circle cx="7.5" cy="8.5" r="1.6"/></svg>',
+  '/profile':'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>',
+  '/owner':'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h16M5 18 3.5 8 9 12l3-7 3 7 5.5-4L19 18z"/></svg>'};
+const NAV = [['/', 'Home'], ['/dashboard','API Key'], ['/harga','Harga'], ['/profile','Profil']];
 function renderNav(){
   const links = NAV.concat(me?.isOwner ? [['/owner','Owner']] : []);
-  const html = links.map(([href,label]) =>
-    `<a href="${href}" class="${location.pathname===href?'active':''}">${label}</a>`).join('');
-  $('#topNav').innerHTML = html;
-  $('#bottomNav').innerHTML = html;
+  const here = ['/app','/login'].includes(location.pathname) ? '/dashboard' : location.pathname;
+  $('#topNav').innerHTML = links.map(([href,label]) =>
+    `<a href="${href}" class="${here===href?'active':''}">${label}</a>`).join('');
+  $('#bottomNav').innerHTML = links.map(([href,label]) =>
+    `<a href="${href}" class="${here===href?'active':''}">${ICONS[href] || ''}${label}</a>`).join('');
 }
 function loginBox(){
   const err = new URLSearchParams(location.search).get('error');
@@ -345,6 +352,9 @@ async function render(newKey){
 }
 (async () => {
   plans = await api('GET', '/api/plans').catch(() => null);
+  if (!plans) plans = { free:{label:'Free',price:0,dailyQuota:250,maxKeys:1},
+    premium:{label:'Premium',price:7000,dailyQuota:1000,maxKeys:3},
+    vip:{label:'VIP',price:20000,dailyQuota:10000,maxKeys:10} };
   await loadMe();
   const hash = new URLSearchParams(location.hash.slice(1));
   const newKey = hash.get('newkey');
