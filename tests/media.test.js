@@ -190,7 +190,16 @@ test('play lagu full: JSON + stream proxy bertanda tangan', async () => {
   const stream = await request(app).get(audioPath); // tanpa API key, tanda tangan menjaga
   assert.equal(stream.status, 200);
   assert.match(stream.headers['content-type'], /audio\/mp4/);
+  assert.equal(Number(stream.headers['content-length']), Buffer.byteLength('fake-m4a-audio-full'));
+  assert.equal(stream.headers['accept-ranges'], 'bytes');
   assert.equal(stream.body.toString(), 'fake-m4a-audio-full');
+  const head = await request(app).head(audioPath);
+  assert.equal(head.status, 200);
+  assert.equal(Number(head.headers['content-length']), Buffer.byteLength('fake-m4a-audio-full'));
+  const range = await request(app).get(audioPath).set('Range', 'bytes=0-3');
+  assert.equal(range.status, 206);
+  assert.equal(range.headers['content-range'], `bytes 0-3/${Buffer.byteLength('fake-m4a-audio-full')}`);
+  assert.equal(range.body.toString(), 'fake');
   const palsu = await request(app).get('/api/download/lagu/audio?id=dQw4w9WgXcQ&exp=9999999999&sig=palsu');
   assert.equal(palsu.status, 403);
   const alias = await request(app).get('/api/play?q=judul%20yt').set(KEY);
