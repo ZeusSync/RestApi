@@ -152,3 +152,15 @@ test('record user bentuk lama tidak bikin endpoint 500, dongengline alias jalan'
   assert.equal(res.status, 200);
   assert.equal(res.body.result.judul, 'Danger Line');
 });
+
+test('cookie sesi rusak -> 401 bukan 500, alias getSession ada', async () => {
+  const session = require('../src/services/sessionService');
+  assert.equal(typeof session.getSession, 'function');
+  for (const cookie of ['revinza_session=%E0%A4%A', 'revinza_session=ngawur', 'revinza_session=a.b']) {
+    const res = await request(app).get('/api/me').set('Cookie', cookie);
+    assert.equal(res.status, 401, cookie);
+  }
+  const me = await request(app).get('/api/me').set('Cookie', userCookie);
+  assert.equal(me.status, 200);
+  assert.ok(me.body.data.apiKeys.length >= 1);
+});

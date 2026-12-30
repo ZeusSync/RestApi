@@ -28,7 +28,8 @@ function readSession(req) {
   const raw = (req.headers.cookie || '').split(';')
     .map((c) => c.trim()).find((c) => c.startsWith(COOKIE + '='));
   if (!raw) return null;
-  const value = decodeURIComponent(raw.slice(COOKIE.length + 1));
+  let value;
+  try { value = decodeURIComponent(raw.slice(COOKIE.length + 1)); } catch { return null; }
   const [body, sig] = value.split('.');
   if (!body || !sig) return null;
   const expected = crypto.createHmac('sha256', secret).update(body).digest('base64url');
@@ -42,14 +43,29 @@ function readSession(req) {
   } catch { return null; }
 }
 
+function isHttps(req) {
+  return Boolean(req && (req.secure || req.get?.('x-forwarded-proto') === 'https'
+    || String(req.headers?.['x-forwarded-proto'] || '').split(',')[0].trim() === 'https'));
+}
+
 function setSessionCookie(req, res, userId) {
-  const secure = req.secure || req.get('x-forwarded-proto') === 'https';
-  res.setHeader('Set-Cookie',
-    `${COOKIE}=${encodeURIComponent(createSessionCookie(userId))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${MAX_AGE}${secure ? '; Secure' : ''}`);
+  const cookie = `${COOKIE}=${encodeURIComponent(createSessionCookie(userId))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${MAX_AGE}${isHttps(req) ? '; Secure' : ''}`;
+  if (typeof res.appendHeader === 'function') res.appendHeader('Set-Cookie', cookie);
+  else res.setHeader('Set-Cookie', cookie);
 }
 
-function clearSessionCookie(res) {
-  res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+function clearSessionCookie(req, res) {
+  // Bentuk lama clearSessionCookie(res) tetap diterima.
+  if (!res) { res = req; req = null; }
+  const cookie = `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${isHttps(req) ? '; Secure' : ''}`;
+  if (typeof res.appendHeader === 'function') res.appendHeader('Set-Cookie', cookie);
+  else res.setHeader('Set-Cookie', cookie);
 }
 
-module.exports = { readSession, setSessionCookie, clearSessionCookie, createSessionCookie, COOKIE };
+// getSession: alias nama lama. File di server panel pernah beda versi
+// (auth/apiKey lama memanggil getSession) dan itu bikin /api/me 500
+// "getSession is not a function" sehingga web menganggap belum login.
+module.exports = {
+  readSession, getSession: readSession, setSessionCookie, clearSessionCookie,
+  createSessionCookie, isHttps, COOKIE,
+};

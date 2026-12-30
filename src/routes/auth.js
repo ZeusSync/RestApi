@@ -17,12 +17,25 @@ const router = express.Router();
 const appPage = path.join(config.rootDir, 'public', 'app.html');
 
 function baseUrl(req) {
-  return `${req.protocol}://${req.get('host')}`;
+  // Di belakang Cloudflare origin menerima http; proto asli ada di
+  // x-forwarded-proto. redirect_uri Google harus https persis terdaftar.
+  const proto = String(req.get('x-forwarded-proto') || req.protocol || 'http')
+    .split(',')[0].trim();
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '')
+    .split(',')[0].trim();
+  return `${proto}://${host}`;
 }
 
 function currentUser(req) {
-  const payload = session.readSession(req);
-  return payload ? userService.getById(payload.uid) : null;
+  try {
+    const read = session.readSession || session.getSession;
+    const payload = read ? read(req) : null;
+    return payload ? userService.getById(payload.uid) : null;
+  } catch (err) {
+    // Sesi rusak/versi file beda tidak boleh jadi 500: anggap belum login.
+    console.error('[auth] baca sesi gagal:', err.message);
+    return null;
+  }
 }
 
 function requireLogin(req, res, next) {
@@ -48,7 +61,8 @@ router.get('/auth/google', (req, res) => {
     return res.redirect('/dashboard?error=google-belum-diatur');
   }
   const state = crypto.randomBytes(16).toString('hex');
-  res.setHeader('Set-Cookie', `revinza_oauth_state=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600`);
+  const secure = baseUrl(req).startsWith('https://') ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `revinza_oauth_state=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secure}`);
   const params = new URLSearchParams({
     client_id: config.googleClientId,
     redirect_uri: `${baseUrl(req)}/auth/google/callback`,
@@ -96,7 +110,7 @@ router.get('/auth/google/callback', asyncHandler(async (req, res) => {
 }));
 
 router.post('/auth/logout', (req, res) => {
-  session.clearSessionCookie(res);
+  session.clearSessionCookie(req, res);
   return sendSuccess(res, 200, 'Sudah logout', null);
 });
 

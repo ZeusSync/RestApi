@@ -163,8 +163,8 @@ async function api(method, path, body){
   const res = await fetch(path, { method, credentials:'same-origin', headers:{'Content-Type':'application/json'},
     body: body ? JSON.stringify(body) : undefined });
   const j = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(j.message || ('Error ' + res.status));
-  return j.data;
+  if (!res.ok) { const e = new Error(j.message || ('Error ' + res.status)); e.status = res.status; throw e; }
+  return j.data ?? j.result;
 }
 const ICONS = {
   '/':'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>',
@@ -336,7 +336,8 @@ window.ownerLimit = async () => {
 };
 
 async function loadMe(){
-  try { me = await api('GET', '/api/me'); } catch { me = null; }
+  try { me = await api('GET', '/api/me'); }
+  catch (e) { me = null; if (e.status && e.status !== 401) showNotice('Cek login gagal (' + e.status + '): ' + e.message); }
 }
 async function render(newKey){
   renderNav();
