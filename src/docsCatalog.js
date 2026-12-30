@@ -97,7 +97,7 @@ module.exports = [
     "method": "GET",
     "path": "/api/download/youtube",
     "title": "Download YouTube",
-    "desc": "Metadata video YouTube: judul, channel, thumbnail HD, link embed. YouTube tidak memberi link file langsung secara publik.",
+    "desc": "Download YouTube: judul, channel, thumbnail HD, link embed, plus audio FULL siap kirim ke WhatsApp (audio/audioUrl, berlaku 2 jam). Maks 15 menit / 25 MB.",
     "params": [
       {
         "name": "url",

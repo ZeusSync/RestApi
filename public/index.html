@@ -339,7 +339,7 @@ const ENDPOINTS = [
             {name:'lang', label:'Bahasa', example:'id'}], audio:true },
   { cat:'Download', method:'GET', path:'/api/download/tiktok', title:'Download TikTok', desc:'Ambil video TikTok tanpa watermark + HD + audio + cover dari link. Slide foto juga didukung.',
     params:[{name:'url', label:'Link TikTok', example:'https://www.tiktok.com/@tiktok/video/7106594312292453675', required:true}] },
-  { cat:'Download', method:'GET', path:'/api/download/youtube', title:'Download YouTube', desc:'Metadata video YouTube: judul, channel, thumbnail HD, link embed. YouTube tidak memberi link file langsung secara publik.',
+  { cat:'Download', method:'GET', path:'/api/download/youtube', title:'Download YouTube', desc:'Download YouTube: judul, channel, thumbnail HD, link embed, plus audio FULL siap kirim ke WhatsApp (audio/audioUrl, berlaku 2 jam). Maks 15 menit / 25 MB.',
     params:[{name:'url', label:'Link YouTube', example:'https://youtu.be/dQw4w9WgXcQ', required:true}] },
   { cat:'Download', method:'GET', path:'/api/download/lagu', title:'Play Lagu Full', desc:'Cari lagu dan ambil audio FULL (bukan preview 30 detik): judul, artis, durasi, thumbnail, link audio siap kirim ke WhatsApp. Alias: /api/play. Maks 15 menit / 25 MB.',
     params:[{name:'q', label:'Judul lagu + artis', example:'dear god avenged sevenfold', required:true}] },

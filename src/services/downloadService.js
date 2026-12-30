@@ -2,8 +2,8 @@
 // Download tahap 2: TikTok (logika sama dengan plugin tiktok.js milik Rev:
 // API publik tikwm), YouTube (oEmbed resmi + thumbnail), dan extractor media
 // umum dari halaman publik (pakai scraper yang sudah ada).
-// Batas jujur: YouTube tidak memberi link stream mp4/mp3 publik tanpa login,
-// jadi endpoint youtube mengembalikan metadata + thumbnail + embed, bukan file.
+// youtubeDownload = metadata dasar; audio full ditambahkan controller
+// lewat playService (mesin yang sama dengan /api/download/lagu).
 // Instagram/Facebook butuh login/anti-bot, tidak dibangun sebagai endpoint khusus.
 
 const { scrapeUrl, isPrivateHost } = require('./scraperService');
@@ -125,10 +125,11 @@ async function youtubeDownload(input) {
       hq: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
       mq: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
     },
-    // Jujur: YouTube tidak menyediakan link file mp4/mp3 publik tanpa login.
     video: null,
     audio: null,
-    note: 'YouTube tidak memberi link file langsung secara publik; pakai embedUrl/thumbnail di atas.',
+    audioUrl: null,
+    full: false,
+    note: 'Metadata YouTube; audio full ditambahkan endpoint download YouTube bila sumbernya mengizinkan.',
   };
 }
 

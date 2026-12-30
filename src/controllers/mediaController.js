@@ -39,8 +39,40 @@ function needQuery(req, contoh) {
 
 const tiktok = (legacy) => wrap(legacy, 'Hasil download TikTok',
   (req) => downloadService.tiktokDownload(needUrl(req, '?url=https://vm.tiktok.com/xxxxxx/')));
-const youtube = (legacy) => wrap(legacy, 'Hasil download YouTube',
-  (req) => downloadService.youtubeDownload(needUrl(req, '?url=https://youtu.be/dQw4w9WgXcQ')));
+// Download YouTube: metadata + audio FULL (mesin playService yang sama).
+// Audio gagal (dibatasi sumber/kepanjangan) tidak menggagalkan metadata:
+// audio/audioUrl null + audioError jujur, plugin bisa coba kandidat lain.
+async function youtubeDenganAudio(req) {
+  const url = needUrl(req, '?url=https://youtu.be/dQw4w9WgXcQ');
+  const meta = await downloadService.youtubeDownload(url);
+  try {
+    const lagu = await playService.playLagu(req, meta.url);
+    return {
+      ...meta,
+      title: lagu.title || meta.title,
+      author: lagu.channel || meta.author,
+      durationSeconds: lagu.durationSeconds,
+      duration: lagu.duration,
+      audio: lagu.audio,
+      audioUrl: lagu.audioUrl,
+      mimeType: lagu.mimeType,
+      bitrate: lagu.bitrate,
+      sizeBytes: lagu.sizeBytes,
+      full: true,
+      note: 'Audio full via Revinza API, link audio berlaku 2 jam. Video file tidak disediakan.',
+    };
+  } catch (e) {
+    return {
+      ...meta,
+      audio: null,
+      audioUrl: null,
+      full: false,
+      audioError: e.message,
+      note: 'Metadata ketemu, tapi audio full lagi tidak bisa diambil untuk video ini. Coba video/kandidat lain.',
+    };
+  }
+}
+const youtube = (legacy) => wrap(legacy, 'Hasil download YouTube', youtubeDenganAudio);
 const media = (legacy) => wrap(legacy, 'Hasil ambil media',
   (req) => downloadService.mediaDownload(needUrl(req, '?url=https://example.com/postingan')));
 

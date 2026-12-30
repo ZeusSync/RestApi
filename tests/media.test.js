@@ -129,13 +129,18 @@ test('download tiktok legacy + v1', async () => {
   assert.equal(b.body.data.audio, 'https://x/m.mp3');
 });
 
-test('download youtube metadata + thumbnail, video null jujur', async () => {
+test('download youtube metadata + audio full, video null jujur', async () => {
   const res = await request(app)
     .get(`/api/v1/download/youtube?url=${encodeURIComponent('https://youtu.be/dQw4w9WgXcQ')}`).set(KEY);
   assert.equal(res.status, 200);
-  assert.equal(res.body.data.title, 'Video YT');
+  assert.equal(res.body.data.title, 'Judul YT');
   assert.match(res.body.data.thumbnail, /maxresdefault/);
   assert.equal(res.body.data.video, null);
+  assert.equal(res.body.data.full, true);
+  assert.match(res.body.data.audioUrl, /\/api\/download\/lagu\/audio\?id=dQw4w9WgXcQ&exp=\d+&sig=/);
+  assert.equal(res.body.data.audio, res.body.data.audioUrl);
+  assert.equal(res.body.data.durationSeconds, 213);
+  assert.equal(res.body.data.mimeType, 'audio/mp4');
 });
 
 test('download media umum dari og tags', async () => {
