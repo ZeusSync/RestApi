@@ -8,9 +8,20 @@ const pkg = require('../../package.json');
 
 const router = express.Router();
 const page = path.join(config.rootDir, 'public', 'index.html');
+const appPage = path.join(config.rootDir, 'public', 'app.html');
 
 // Halaman dokumentasi interaktif (kategori, search, modal TRY).
 router.get(['/', '/docs'], (req, res) => res.sendFile(page));
+
+// Halaman aplikasi (dashboard/API key, harga, profile, owner, login).
+// Sengaja didaftarkan di router ini juga, yang dipasang paling depan di
+// app.js sebelum 404 handler: navigasi bawah docs menaut ke /dashboard
+// dan /harga, jadi route halaman tidak boleh bergantung pada auth.js saja
+// (versi auth.js lama di server belum punya route ini -> JSON 404).
+router.get(
+  ['/dashboard', '/harga', '/profile', '/owner', '/login', '/app'],
+  (req, res) => res.sendFile(appPage)
+);
 
 // Katalog endpoint publik untuk frontend docs (statistik + daftar).
 // Bentuk respons sengaja ganda: data/result sama isinya, tiap endpoint

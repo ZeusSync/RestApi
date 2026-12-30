@@ -52,6 +52,15 @@ test('GET /app 200 sama seperti dashboard', async () => {
   assert.match(res.text, /Dashboard/);
 });
 
+test('semua route halaman HTML 200, tidak ketelan 404 JSON', async () => {
+  for (const p of ['/', '/docs', '/dashboard', '/harga', '/profile', '/owner', '/login', '/app']) {
+    const res = await request(app).get(p);
+    assert.equal(res.status, 200, p);
+    assert.match(res.headers['content-type'], /text\/html/, p);
+    assert.doesNotMatch(res.text, /tidak ditemukan/, p);
+  }
+});
+
 test('GET /api/status data dan result sama, versi dari package.json', async () => {
   const res = await request(app).get('/api/status');
   assert.equal(res.status, 200);
