@@ -161,26 +161,48 @@ function publicPhone(text) {
   }
   return null;
 }
+// Musik profil (lagu yang dipasang di profil Telegram). Halaman publik
+// t.me saat ini TIDAK menampilkannya (hanya tampil di aplikasi), jadi
+// parser ini membaca penanda musik bila Telegram suatu saat
+// menampilkannya publik; selain itu null, tidak mengarang lagu.
+function profileMusic(html) {
+  const block = html.match(/class="[^"]*(?:tgme_page_music|profile_music|tgme_music)[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+  const ogTitle = metaContent(html, 'og:audio:title') || metaContent(html, 'music:song');
+  const ogArtist = metaContent(html, 'og:audio:artist') || metaContent(html, 'music:musician');
+  const raw = block ? stripTags(block[1]).replace(/\s+/g, ' ').trim() : null;
+  if (!raw && !ogTitle) return null;
+  if (ogTitle) return { title: ogTitle, artist: ogArtist || null, raw: raw || ogTitle };
+  const parts = raw.split(/\s+-\s+/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length >= 3 && /^<unknown>$/i.test(parts[0])) {
+    return { title: parts.slice(1, -1).join(' - '), artist: parts[parts.length - 1], raw };
+  }
+  if (parts.length === 2) return { title: parts[1], artist: parts[0], raw };
+  return { title: raw, artist: null, raw };
+}
 async function stalkTelegram(username) {
   const u = cleanUsername(username, '?username=RevinzaHy');
   const res = await ambil(`https://t.me/${encodeURIComponent(u)}`,
-    { headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (compatible; RevinzaAPI/2.3)' } });
+    { headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36' } });
   if (!res.ok) throw new Error(`Telegram membalas HTTP ${res.status}.`);
   const html = await res.text();
   const title = metaContent(html, 'og:title');
   const avatar = metaContent(html, 'og:image');
   const ogDesc = metaContent(html, 'og:description');
-  const descMatch = html.match(/class="tgme_page_description"[^>]*>([\s\S]*?)<\/div>/i);
+  const descMatch = html.match(/class="tgme_page_description ?"[^>]*>([\s\S]*?)<\/div>/i);
   const pageBio = descMatch ? stripTags(descMatch[1]) : null;
   // og:description akun pribadi tanpa bio publik cuma kalimat generik Telegram.
   const generic = ogDesc && new RegExp(`^You can contact @${u} right away\\.?$`, 'i').test(ogDesc.trim());
   const bio = pageBio || (generic ? null : ogDesc) || null;
-  const extraMatch = html.match(/class="tgme_page_extra"[^>]*>([\s\S]*?)<\/div>/i);
+  const extraMatch = html.match(/class="tgme_page_extra ?"[^>]*>([\s\S]*?)<\/div>/i);
   const extra = extraMatch ? stripTags(extraMatch[1]) : null;
   const number = publicPhone(bio);
+  const music = profileMusic(html);
   return { platform: 'telegram', username: u, title: title || null,
     bio, description: bio || ogDesc || null, avatar: avatar || null,
     extra: extra && extra !== `@${u}` ? extra : null,
+    music, profileMusic: music,
+    musicNote: music ? 'Musik profil diambil dari halaman publik Telegram.'
+      : 'Musik profil tidak tampil di halaman publik t.me (hanya di aplikasi Telegram), jadi tidak bisa dideteksi dari stalk publik.',
     number, phone: number,
     note: number ? 'Nomor diambil dari bio publik pemilik akun.'
       : 'Nomor tidak publik: Telegram menyembunyikan nomor HP, hanya tampil bila pemilik menulisnya di bio.',

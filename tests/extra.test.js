@@ -57,7 +57,8 @@ before(() => {
         + '<meta property="og:description" content="You can contact @RevinzaHy right away.">'
         + '<meta property="og:image" content="https://x/t.jpg"></head><body>'
         + '<div class="tgme_page_description">Dev bot WA<br/>WA +62 812-3456-7890</div>'
-        + '<div class="tgme_page_extra">@RevinzaHy</div></body></html>';
+        + '<div class="tgme_page_extra">@RevinzaHy</div>'
+        + '<div class="tgme_page_music">&lt;unknown&gt; - Where We Are - One Direction</div></body></html>';
       return { ok: true, status: 200, url: u, headers: { get: () => 'text/html' },
         text: async () => html, json: async () => { throw new Error('bukan json'); },
         arrayBuffer: async () => Buffer.from(html) };
@@ -90,6 +91,9 @@ test('stalker github + roblox + telegram', async () => {
   assert.match(t.body.result.bio, /Dev bot WA/);
   assert.equal(t.body.result.number, '+6281234567890');
   assert.equal(t.body.result.phone, '+6281234567890');
+  assert.equal(t.body.result.music.title, 'Where We Are');
+  assert.equal(t.body.result.music.artist, 'One Direction');
+  assert.equal(t.body.result.profileMusic.raw, '<unknown> - Where We Are - One Direction');
 });
 
 test('tools base64/hash/uuid/password/qrcode/whois', async () => {

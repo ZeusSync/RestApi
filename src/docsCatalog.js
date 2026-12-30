@@ -539,7 +539,7 @@ module.exports = [
     "method": "GET",
     "path": "/api/stalker/telegram",
     "title": "Stalk Telegram",
-    "desc": "Info publik Telegram: nama, bio, avatar. Nomor hanya bila ditulis di bio publik.",
+    "desc": "Info publik Telegram: nama, bio, avatar, musik profil bila tampil publik. Nomor hanya bila ditulis di bio publik.",
     "params": [
       {
         "name": "username",
