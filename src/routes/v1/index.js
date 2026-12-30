@@ -13,18 +13,25 @@ const media = require('../../controllers/mediaController').v1;
 const extra = require('../../controllers/extraController').v1;
 const asyncHandler = require('../../utils/asyncHandler');
 const ApiError = require('../../utils/ApiError');
+const pkg = require('../../../package.json');
 
 const router = express.Router();
 
 router.use(apiLimiter);
 
 // Publik: cek server hidup (untuk monitoring / health check VPS).
-router.get('/health', (req, res) => sendSuccess(res, 200, 'Server berjalan', {
-  status: 'ok',
-  version: '2.3.0',
-  uptimeSeconds: Math.floor(process.uptime()),
-  timestamp: new Date().toISOString(),
-}));
+router.get('/health', (req, res) => {
+  const data = {
+    status: 'ok',
+    version: pkg.version,
+    uptimeSeconds: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString(),
+  };
+  return res.json({
+    status: true, success: true, creator: config.creator,
+    message: 'Server berjalan', data, result: data,
+  });
+});
 
 // Publik: spesifikasi OpenAPI 3.0 (docs/openapi.json).
 router.get('/openapi.json', (req, res) => {

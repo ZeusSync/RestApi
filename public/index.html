@@ -596,14 +596,24 @@ function fmtUptime(s){
 async function loadHealth(){
   const t0 = performance.now();
   try {
-    const res = await fetch(BASE + '/api/v1/health');
-    const j = await res.json();
+    // Bentuk respons status: { success, data:{status,version,...}, result:{...} }
+    // Baca data maupun result, dan hanya anggap online bila status-nya ok.
+    let info = null;
+    for (const path of ['/api/v1/health', '/api/status']) {
+      try {
+        const res = await fetch(BASE + path);
+        const j = await res.json().catch(() => null);
+        const d = j && (j.data || j.result);
+        if (res.ok && d && d.status === 'ok') { info = d; break; }
+      } catch { /* coba jalur berikutnya */ }
+    }
+    if (!info) throw new Error('status tidak ok');
     const ms = Math.round(performance.now() - t0);
     $('#dot').className = 'dot on'; $('#dotText').textContent = 'online';
     $('#kvStatus').textContent = 'Online';
-    $('#kvVersion').textContent = 'v' + (j.data?.version || '-');
-    $('#kvUptime').textContent = fmtUptime(j.data?.uptimeSeconds || 0);
-    $('#statUptime').textContent = fmtUptime(j.data?.uptimeSeconds || 0);
+    $('#kvVersion').textContent = 'v' + (info.version || '-');
+    $('#kvUptime').textContent = fmtUptime(info.uptimeSeconds || 0);
+    $('#statUptime').textContent = fmtUptime(info.uptimeSeconds || 0);
     $('#kvPing').textContent = ms + ' ms';
   } catch {
     $('#dot').className = 'dot off'; $('#dotText').textContent = 'offline';

@@ -11,6 +11,7 @@ const userService = require('../services/userService');
 const session = require('../services/sessionService');
 const orderService = require('../services/orderService');
 const extraService = require('../services/extraService');
+const pkg = require('../../package.json');
 
 const router = express.Router();
 const appPage = path.join(config.rootDir, 'public', 'app.html');
@@ -39,7 +40,7 @@ function requireOwner(req, res, next) {
 }
 
 /* ---------- halaman ---------- */
-router.get(['/dashboard', '/profile', '/owner', '/harga', '/login'], (req, res) => res.sendFile(appPage));
+router.get(['/dashboard', '/profile', '/owner', '/harga', '/login', '/app'], (req, res) => res.sendFile(appPage));
 
 /* ---------- login Google (OAuth 2.0 code flow) ---------- */
 router.get('/auth/google', (req, res) => {
@@ -165,12 +166,18 @@ router.post('/api/owner/limit', requireLogin, requireOwner, (req, res) => {
 /* ---------- status, riwayat, shortlink publik ---------- */
 router.get('/api/status', (req, res) => {
   const st = userService.stats();
-  return sendSuccess(res, 200, 'Status server', {
-    status: 'ok', version: '2.3.0',
+  const data = {
+    status: 'ok', version: pkg.version,
     uptimeSeconds: Math.floor(process.uptime()),
     requestsToday: st.requestsToday, requestsTotal: st.requestsTotal,
     topEndpoints: st.topEndpoints,
     timestamp: new Date().toISOString(),
+  };
+  // data + result sama isinya: frontend docs lama membaca result,
+  // yang baru membaca data. status:true untuk pembaca bentuk legacy.
+  return res.json({
+    status: true, success: true, creator: config.creator,
+    message: 'Status server', data, result: data,
   });
 });
 router.get('/api/riwayat', (req, res) => {

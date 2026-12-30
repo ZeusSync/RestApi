@@ -3,12 +3,50 @@
 const express = require('express');
 const path = require('path');
 const config = require('../config/env');
+const catalog = require('../docsCatalog');
+const pkg = require('../../package.json');
 
 const router = express.Router();
 const page = path.join(config.rootDir, 'public', 'index.html');
 
 // Halaman dokumentasi interaktif (kategori, search, modal TRY).
 router.get(['/', '/docs'], (req, res) => res.sendFile(page));
+
+// Katalog endpoint publik untuk frontend docs (statistik + daftar).
+// Bentuk respons sengaja ganda: data/result sama isinya, tiap endpoint
+// punya alias cat/category, title/name, desc/description, supaya
+// frontend lama maupun baru sama-sama bisa membacanya.
+router.get('/api/docs', (req, res) => {
+  const endpoints = catalog.map((e) => ({
+    ...e,
+    category: e.cat,
+    name: e.title,
+    description: e.desc,
+    url: e.path,
+    public: Boolean(e.public),
+  }));
+  const categories = [...new Set(endpoints.map((e) => e.cat))].map((name) => {
+    const list = endpoints.filter((e) => e.cat === name);
+    return { name, total: list.length, endpoints: list };
+  });
+  const result = {
+    name: 'Revinza API',
+    version: pkg.version,
+    total: endpoints.length,
+    totalEndpoints: endpoints.length,
+    totalCategories: categories.length,
+    categories,
+    endpoints,
+  };
+  return res.json({
+    status: true,
+    success: true,
+    creator: config.creator,
+    message: 'Daftar endpoint Revinza API',
+    data: result,
+    result,
+  });
+});
 
 // Halaman legal publik (dibutuhkan Google OAuth consent screen).
 router.get('/privacy', (req, res) => res.sendFile(path.join(config.rootDir, 'public', 'privacy.html')));

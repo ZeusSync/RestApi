@@ -32,3 +32,38 @@ test('GET /terms 200 publik berisi syarat layanan', async () => {
   assert.match(res.text, /manual/);
   assert.doesNotMatch(res.text, /@gmail\.com/);
 });
+
+const pkg = require('../package.json');
+
+test('GET /api/docs 200 publik berisi katalog endpoint', async () => {
+  const res = await request(app).get('/api/docs');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.status, true);
+  assert.ok(res.body.result.total > 0);
+  assert.equal(res.body.data.total, res.body.result.total);
+  assert.equal(res.body.result.endpoints.length, res.body.result.total);
+  assert.ok(res.body.result.categories.length > 0);
+  assert.equal(res.body.result.version, pkg.version);
+});
+
+test('GET /app 200 sama seperti dashboard', async () => {
+  const res = await request(app).get('/app');
+  assert.equal(res.status, 200);
+  assert.match(res.text, /Dashboard/);
+});
+
+test('GET /api/status data dan result sama, versi dari package.json', async () => {
+  const res = await request(app).get('/api/status');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.data.status, 'ok');
+  assert.equal(res.body.result.status, 'ok');
+  assert.equal(res.body.data.version, pkg.version);
+  assert.equal(res.body.result.version, pkg.version);
+});
+
+test('GET /api/v1/health data dan result sama', async () => {
+  const res = await request(app).get('/api/v1/health');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.data.status, 'ok');
+  assert.equal(res.body.result.version, pkg.version);
+});
