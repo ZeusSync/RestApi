@@ -46,8 +46,8 @@ const config = {
     : path.join(rootDir, process.env.ORDERS_FILE || 'data/orders.json'),
   // Pembayaran: kosong = manual (owner konfirmasi). Isi provider+key asli
   // hanya di .env server bila webhook provider sudah dipasang & diverifikasi.
-  // Opsional: key Pollinations supaya AI tidak kena limit harian IP.
-  pollinationsApiKey: process.env.POLLINATIONS_API_KEY || '',
+  // Opsional: key provider AI supaya tidak kena limit harian IP.
+  aiApiKey: process.env.REVINZA_AI_KEY || process.env.POLLINATIONS_API_KEY || '',
   paymentProvider: process.env.PAYMENT_PROVIDER || '',
   paymentApiKey: process.env.PAYMENT_API_KEY || '',
   paymentInstructions: process.env.PAYMENT_INSTRUCTIONS || '',

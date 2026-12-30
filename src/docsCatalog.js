@@ -569,7 +569,7 @@ module.exports = [
     "method": "GET",
     "path": "/api/ai/image",
     "title": "AI Image",
-    "desc": "Buat gambar AI dari prompt (layanan publik Pollinations, URL gambar dikembalikan).",
+    "desc": "Buat gambar AI dari prompt, URL gambar dikembalikan.",
     "params": [
       {
         "name": "prompt",

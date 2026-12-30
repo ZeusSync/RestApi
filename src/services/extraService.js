@@ -1,7 +1,7 @@
 'use strict';
 // Tahap 3: Canvas (SVG lokal), Stalker profil publik, Tools, AI Image.
 // Semua kode sendiri. Sumber eksternal hanya API publik tanpa login/key:
-// GitHub, Roblox, Telegram (og), Deezer, Spotify oEmbed, Pollinations, QRServer.
+// GitHub, Roblox, Telegram (og), Deezer, Spotify oEmbed, AI image, QRServer.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -245,7 +245,7 @@ function aiImage(q) {
   if (Number.isFinite(seed)) params.set('seed', seed);
   return { prompt, width, height,
     image: `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?${params}`,
-    note: 'Gambar dibuat layanan publik Pollinations saat URL dibuka; bisa butuh beberapa detik.' };
+    note: 'Gambar dibuat AI Revinza saat URL dibuka; bisa butuh beberapa detik.' };
 }
 async function searchDeezer(q, limit) {
   const query = needText(q, 'q', 200);

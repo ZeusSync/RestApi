@@ -22,34 +22,15 @@ function bersihTeks(s) {
 const config = require('../config/env');
 
 // Coba beberapa upstream AI gratis bergantian; null kalau semua gagal.
-// POLLINATIONS_API_KEY opsional di .env: tanpa key, Pollinations membatasi
-// 30 balasan/hari per IP jaringan; dengan key limit itu hilang.
+// REVINZA_AI_KEY opsional di .env: tanpa key, provider AI membatasi
+// balasan harian per IP jaringan; dengan key limit itu hilang.
 async function tanyaAI(prompt, minPanjang = 40) {
   const kandidat = [
     async () => {
-      const headers = config.pollinationsApiKey ? { Authorization: 'Bearer ' + config.pollinationsApiKey } : {};
+      const headers = config.aiApiKey ? { Authorization: 'Bearer ' + config.aiApiKey } : {};
       const r = await ambil('https://text.pollinations.ai/' + encodeURIComponent(prompt), { headers });
       const t = await r.text();
-      if (!r.ok || /free limit|unlimited replies/i.test(t)) throw new Error('pollinations limit');
-      return t;
-    },
-    async () => {
-      const r = await ambil('https://api.siputzx.my.id/api/ai/gpt3?prompt=' + encodeURIComponent(prompt) + '&content=' + encodeURIComponent('Jawab dalam bahasa Indonesia.'));
-      const j = await r.json();
-      if (!j.status || !j.data) throw new Error('siputzx gagal');
-      return typeof j.data === 'string' ? j.data : (j.data.response || j.data.result || '');
-    },
-    async () => {
-      const r = await ambil('https://api.siputzx.my.id/api/ai/blackboxai?content=' + encodeURIComponent(prompt));
-      const j = await r.json();
-      if (!j.status || !j.data) throw new Error('blackbox gagal');
-      return typeof j.data === 'string' ? j.data : (j.data.response || j.data.result || '');
-    },
-    async () => {
-      const r = await ambil('https://api.ryzendesu.vip/api/ai/chatgpt?text=' + encodeURIComponent(prompt));
-      const j = await r.json();
-      const t = j.answer || j.result || j.response;
-      if (!t) throw new Error('ryzendesu gagal');
+      if (!r.ok || /free limit|unlimited replies/i.test(t)) throw new Error('AI limit');
       return t;
     },
   ];

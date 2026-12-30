@@ -350,7 +350,7 @@ API key + kuota + rate limit yang sama.
 | Stalker | `GET /api/stalker/roblox?username=` | Profil Roblox publik (API resmi) |
 | Stalker | `GET /api/stalker/telegram?username=` | Info publik t.me |
 | Stalker | `GET /api/stalker/tiktok?username=` | Profil TikTok publik (sumber kadang menolak per-IP) |
-| AI Image | `GET /api/ai/image?prompt=` | Gambar AI dari prompt (Pollinations publik) |
+| AI Image | `GET /api/ai/image?prompt=` | Gambar AI dari prompt |
 | Download | `GET /api/download/instagram?url=` | Media IG yang tampil publik saja |
 | Search | `GET /api/search/deezer?q=` | Cari lagu Deezer + preview |
 | Search | `GET /api/search/spotify?url=` | Info track/album Spotify (oEmbed resmi) |

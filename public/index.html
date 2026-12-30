@@ -358,7 +358,7 @@ const ENDPOINTS = [
     params:[{name:'username', label:'Username Telegram', example:'RevinzaHy', required:true}] },
   { cat:'Stalker', method:'GET', path:'/api/stalker/tiktok', title:'Stalk TikTok', desc:'Profil TikTok publik. Sumbernya kadang menolak dari IP tertentu; error-nya jelas.',
     params:[{name:'username', label:'Username TikTok', example:'tiktok', required:true}] },
-  { cat:'AI Image', method:'GET', path:'/api/ai/image', title:'AI Image', desc:'Buat gambar AI dari prompt (layanan publik Pollinations, URL gambar dikembalikan).',
+  { cat:'AI Image', method:'GET', path:'/api/ai/image', title:'AI Image', desc:'Buat gambar AI dari prompt, URL gambar dikembalikan.',
     params:[{name:'prompt', label:'Prompt gambar', example:'kucing lucu pakai hoodie', required:true},{name:'width', label:'Lebar', example:'1024'},{name:'height', label:'Tinggi', example:'1024'}] },
   { cat:'Download', method:'GET', path:'/api/download/instagram', title:'Download Instagram', desc:'Ambil media postingan Instagram yang tampil publik. Private/login wall tidak bisa.',
     params:[{name:'url', label:'Link Instagram', example:'https://www.instagram.com/p/xxxx/', required:true}] },
