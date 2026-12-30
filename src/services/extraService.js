@@ -135,11 +135,55 @@ async function stalkRoblox(input) {
     friends: friends?.count ?? null, followers: followers?.count ?? null,
     following: following?.count ?? null, url: `https://www.roblox.com/users/${id}/profile` };
 }
+const decodeEntities = (s) => String(s || '')
+  .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'")
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&amp;/g, '&');
+const stripTags = (s) => decodeEntities(String(s || '')
+  .replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')).replace(/[ \t]+\n/g, '\n').trim();
+function metaContent(html, prop) {
+  const m = html.match(new RegExp(
+    `<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']*)["']`, 'i'))
+    || html.match(new RegExp(
+      `<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name)=["']${prop}["']`, 'i'));
+  return m ? decodeEntities(m[1]).trim() : null;
+}
+// Nomor hanya bila pemiliknya sendiri menulisnya di bio/deskripsi publik.
+// Nomor HP akun Telegram itu privat dan tidak ada di halaman t.me.
+function publicPhone(text) {
+  const m = String(text || '').match(/\+?\d[\d\s().-]{7,}\d/g) || [];
+  for (const raw of m) {
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length >= 9 && digits.length <= 15 && (raw.trim().startsWith('+') || digits.startsWith('0'))) {
+      return raw.trim().replace(/[\s().-]+/g, '');
+    }
+  }
+  return null;
+}
 async function stalkTelegram(username) {
   const u = cleanUsername(username, '?username=RevinzaHy');
-  const data = await scrapeUrl(`https://t.me/${encodeURIComponent(u)}`);
-  return { platform: 'telegram', username: u, title: data.title || null,
-    description: data.description || null, avatar: data.image || null,
+  const res = await ambil(`https://t.me/${encodeURIComponent(u)}`,
+    { headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (compatible; RevinzaAPI/2.3)' } });
+  if (!res.ok) throw new Error(`Telegram membalas HTTP ${res.status}.`);
+  const html = await res.text();
+  const title = metaContent(html, 'og:title');
+  const avatar = metaContent(html, 'og:image');
+  const ogDesc = metaContent(html, 'og:description');
+  const descMatch = html.match(/class="tgme_page_description"[^>]*>([\s\S]*?)<\/div>/i);
+  const pageBio = descMatch ? stripTags(descMatch[1]) : null;
+  // og:description akun pribadi tanpa bio publik cuma kalimat generik Telegram.
+  const generic = ogDesc && new RegExp(`^You can contact @${u} right away\\.?$`, 'i').test(ogDesc.trim());
+  const bio = pageBio || (generic ? null : ogDesc) || null;
+  const extraMatch = html.match(/class="tgme_page_extra"[^>]*>([\s\S]*?)<\/div>/i);
+  const extra = extraMatch ? stripTags(extraMatch[1]) : null;
+  const number = publicPhone(bio);
+  return { platform: 'telegram', username: u, title: title || null,
+    bio, description: bio || ogDesc || null, avatar: avatar || null,
+    extra: extra && extra !== `@${u}` ? extra : null,
+    number, phone: number,
+    note: number ? 'Nomor diambil dari bio publik pemilik akun.'
+      : 'Nomor tidak publik: Telegram menyembunyikan nomor HP, hanya tampil bila pemilik menulisnya di bio.',
     url: `https://t.me/${u}` };
 }
 async function stalkTiktok(username) {

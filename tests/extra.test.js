@@ -53,8 +53,11 @@ before(() => {
       nameservers: [{ ldhName: 'ns1.example.com' }] });
     if (u.includes('t.me/')) {
       const html = '<html><head><title>Telegram: Contact @RevinzaHy</title>'
-        + '<meta property="og:description" content="halo">'
-        + '<meta property="og:image" content="https://x/t.jpg"></head><body></body></html>';
+        + '<meta property="og:title" content="Revinza">'
+        + '<meta property="og:description" content="You can contact @RevinzaHy right away.">'
+        + '<meta property="og:image" content="https://x/t.jpg"></head><body>'
+        + '<div class="tgme_page_description">Dev bot WA<br/>WA +62 812-3456-7890</div>'
+        + '<div class="tgme_page_extra">@RevinzaHy</div></body></html>';
       return { ok: true, status: 200, url: u, headers: { get: () => 'text/html' },
         text: async () => html, json: async () => { throw new Error('bukan json'); },
         arrayBuffer: async () => Buffer.from(html) };
@@ -84,6 +87,9 @@ test('stalker github + roblox + telegram', async () => {
   assert.equal(r.status, 200); assert.equal(r.body.data.followers, 42);
   const t = await request(app).get('/api/stalker/telegram?username=RevinzaHy').set(KEY);
   assert.equal(t.status, 200); assert.equal(t.body.result.avatar, 'https://x/t.jpg');
+  assert.match(t.body.result.bio, /Dev bot WA/);
+  assert.equal(t.body.result.number, '+6281234567890');
+  assert.equal(t.body.result.phone, '+6281234567890');
 });
 
 test('tools base64/hash/uuid/password/qrcode/whois', async () => {
