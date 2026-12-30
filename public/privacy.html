@@ -96,6 +96,37 @@ h1{font-size:clamp(30px,5vw,44px);margin:4px 0 6px;font-weight:900;letter-spacin
 .card ul{padding-left:20px}
 .card a,footer a{font-weight:900;color:#a5f3fc}
 footer{margin-top:28px;text-align:center;font-weight:700;font-size:14px;line-height:1.8}
+
+/* Hitam glass + smooth (Rev 2026-12-30): latar hitam, kaca gelap, blur ringan */
+:root{--ink:#f5f5f7;--muted:rgba(245,245,247,.86);--dim:rgba(245,245,247,.66);
+  --glass:rgba(255,255,255,.06);--glass2:rgba(255,255,255,.09);--glass3:rgba(255,255,255,.14);
+  --line:rgba(255,255,255,.14);--line2:rgba(255,255,255,.24);
+  --blur:blur(12px) saturate(140%);
+  --shadow:0 10px 28px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.18)}
+body{background:radial-gradient(60vw 40vw at 85% -10%,rgba(255,255,255,.07),transparent 60%),linear-gradient(180deg,#050505,#000 55%,#0a0a0c);background-attachment:scroll}
+.hero::before,.hero::after{display:none}
+.card,.panel,.hero,.keybox,.plan-card,.notice,.tab,.chip,.search,.stat,.kv div,.btn.ghost,.x{
+  -webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(150deg,rgba(255,255,255,.09),rgba(255,255,255,.04))}
+.card{transition:transform .18s ease,background .18s ease;will-change:transform}
+.card:hover{transform:translateY(-2px)}
+.bar{background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.05))}
+.modal{background:linear-gradient(155deg,rgba(28,28,32,.96),rgba(10,10,12,.97))}
+.overlay{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background:rgba(0,0,0,.55)}
+input,select,textarea{background:rgba(255,255,255,.06)}
+pre.code,.path,.baseurl code{background:rgba(255,255,255,.06)}
+.bottomnav{background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.06));
+  border:1px solid rgba(255,255,255,.22);box-shadow:0 14px 36px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.35);
+  -webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);overflow:hidden}
+.bottomnav a{position:relative;z-index:1;transition:color .25s ease,transform .15s ease}
+.bottomnav a.active{background:transparent;box-shadow:none;border-color:transparent;color:#000}
+.bottomnav .nav-pill{position:absolute;top:6px;bottom:6px;left:0;width:60px;border-radius:999px;z-index:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.97),rgba(220,220,228,.9));
+  box-shadow:inset 0 1px 0 #fff,0 6px 18px rgba(255,255,255,.22);
+  transform:translateX(6px);transition:transform .38s cubic-bezier(.22,1,.36,1),width .38s cubic-bezier(.22,1,.36,1);will-change:transform,width}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .bar,.bottomnav{background:rgba(18,18,22,.94)}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -137,5 +168,18 @@ footer{margin-top:28px;text-align:center;font-weight:700;font-size:14px;line-hei
   <a href="/harga"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l9 9-8 8-9-9z"/><circle cx="7.5" cy="8.5" r="1.6"/></svg>Harga</a>
   <a href="/profile"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Profil</a>
 </nav>
+
+<script>
+(function(){function pill(){var nav=document.querySelector('.bottomnav');if(!nav)return;
+ var links=[].slice.call(nav.querySelectorAll('a'));if(!links.length)return;
+ var p=nav.querySelector('.nav-pill');if(!p){p=document.createElement('span');p.className='nav-pill';nav.insertBefore(p,nav.firstChild);}
+ function move(a){if(!a)return;p.style.width=a.offsetWidth+'px';p.style.transform='translateX('+a.offsetLeft+'px)';}
+ function cur(){return nav.querySelector('a.active')||links[0];}
+ move(cur());requestAnimationFrame(function(){move(cur());});
+ links.forEach(function(a){a.addEventListener('click',function(){links.forEach(function(x){x.classList.remove('active')});a.classList.add('active');move(a);});});
+ window.addEventListener('resize',function(){move(cur())});
+ new MutationObserver(function(){move(cur())}).observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',pill);else pill();})();
+</script>
 </body>
 </html>
