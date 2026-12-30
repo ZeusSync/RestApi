@@ -17,6 +17,7 @@ router.get('/kacaurus', controller.kacaurus);
 router.get('/ai', controller.ai);
 router.get('/tts', controller.tts);
 router.get('/dangerline', controller.dangerline);
+router.get('/dongengline', controller.dangerline); // alias nama di docs
 router.get('/scrape', controller.scrape);
 
 // Tahap 2: Download + Search (API key + kuota + rate limit sama).

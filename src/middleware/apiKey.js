@@ -33,7 +33,16 @@ function extractKey(req) {
  */
 function consumeAsUser(req, res, user, record) {
   const endpoint = `${req.method} ${req.baseUrl || ''}${req.path}`;
-  const quota = userService.consumeQuota(user, endpoint);
+  let quota;
+  try {
+    quota = userService.consumeQuota(user, endpoint);
+  } catch (err) {
+    // Auth sudah terbukti (key/sesi valid); kegagalan hitung kuota tidak
+    // boleh bikin endpoint 500. Catat log, request jalan tanpa potong kuota.
+    console.error('[quota] gagal potong kuota:', err);
+    req.apiUser = user;
+    return { ok: true };
+  }
   if (!quota) {
     return { ok: false, status: 429, message: 'Kuota harian habis, reset jam 00:00 WIB. Naik paket atau tambah limit di halaman Harga.' };
   }
@@ -44,7 +53,7 @@ function consumeAsUser(req, res, user, record) {
     'X-Quota-Left': quota.left,
   });
   res.on('finish', () => {
-    if (res.statusCode >= 400) userService.refundQuota(user, endpoint);
+    if (res.statusCode >= 400) { try { userService.refundQuota(user, endpoint); } catch (e) { console.error('[quota] gagal refund:', e); } }
   });
   req.apiUser = user;
   return { ok: true };

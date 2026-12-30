@@ -47,6 +47,22 @@ const hashKey = (key) => crypto.createHash('sha256').update(String(key)).digest(
 const todayWIB = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
 const isOwner = (user) => !!user && config.ownerEmails.includes(String(user.email).toLowerCase());
 
+// Record user lama / hasil versi server lain bisa beda bentuk (usage,
+// hits, apiKeys belum ada). Lengkapi di tempat supaya jalur kuota tidak
+// throw dan bikin semua endpoint TRY 500.
+function normalizeUser(user) {
+  if (!user || typeof user !== 'object') return user;
+  if (!Array.isArray(user.apiKeys)) user.apiKeys = [];
+  if (!user.usage || typeof user.usage !== 'object') user.usage = { date: todayWIB(), count: 0, total: 0 };
+  if (typeof user.usage.count !== 'number') user.usage.count = Number(user.usage.count) || 0;
+  if (typeof user.usage.total !== 'number') user.usage.total = Number(user.usage.total) || 0;
+  if (!user.hits || typeof user.hits !== 'object' || Array.isArray(user.hits)) user.hits = {};
+  if (typeof user.bonusLimit !== 'number') user.bonusLimit = Number(user.bonusLimit) || 0;
+  if (!PLANS[user.plan]) user.plan = 'free';
+  return user;
+}
+db.users.forEach(normalizeUser);
+
 function effectivePlan(user) {
   if (isOwner(user)) return 'vip';
   if (user.plan && user.plan !== 'free' && user.planExpiresAt
@@ -59,6 +75,7 @@ function effectivePlan(user) {
 }
 
 function quotaOf(user) {
+  normalizeUser(user);
   const plan = PLANS[effectivePlan(user)];
   const today = todayWIB();
   if (user.usage.date !== today) user.usage = { date: today, count: 0, total: user.usage.total || 0 };
@@ -119,6 +136,7 @@ function upsertGoogleUser(profile) {
     db.users.push(user);
     createdKey = makeKey(user).key;
   } else {
+    normalizeUser(user);
     user.id = profile.id || user.id;
     if (profile.picture && !user.customPicture) user.picture = profile.picture;
     user.lastLoginAt = now;
@@ -135,7 +153,7 @@ function findByApiKey(key) {
   if (!key) return null;
   const hash = hashKey(key);
   for (const user of db.users) {
-    const record = user.apiKeys.find((k) => k.hash === hash);
+    const record = (user.apiKeys || []).find((k) => k.hash === hash);
     if (record) return { user, record };
   }
   return null;
@@ -143,6 +161,7 @@ function findByApiKey(key) {
 
 /** Potong kuota 1. Balik null kalau kuota habis. */
 function consumeQuota(user, endpoint) {
+  normalizeUser(user);
   const q = quotaOf(user);
   if (q.left <= 0) return null;
   user.usage.count += 1;
@@ -153,6 +172,7 @@ function consumeQuota(user, endpoint) {
 }
 
 function refundQuota(user, endpoint) {
+  normalizeUser(user);
   if (user.usage.date === todayWIB() && user.usage.count > 0) user.usage.count -= 1;
   if ((user.usage.total || 0) > 0) user.usage.total -= 1;
   if (endpoint && user.hits[endpoint] > 0) user.hits[endpoint] -= 1;
@@ -236,6 +256,7 @@ function stats() {
   let requestsTotal = 0;
   const endpointHits = {};
   for (const user of db.users) {
+    normalizeUser(user);
     byPlan[effectivePlan(user)] += 1;
     if (user.usage.date === today) requestsToday += user.usage.count;
     requestsTotal += user.usage.total || 0;
@@ -253,6 +274,7 @@ function stats() {
 }
 
 module.exports = {
+  normalizeUser,
   PLANS, upsertGoogleUser, getById, getByEmail, findByApiKey,
   consumeQuota, refundQuota, createKey, revokeKey, publicUser,
   setPlan, addBonus, stats, isOwner, quotaOf,

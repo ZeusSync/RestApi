@@ -23,8 +23,8 @@ const kacaurus = asyncHandler(async (req, res) => {
 const ai = asyncHandler(async (req, res) => {
   const q = req.query.q || req.query.text || '';
   if (!q) return sendLegacyError(res, 400, 'isi parameter q');
-  const jawaban = await legacyService.tanyaAI(q);
-  if (!jawaban) return sendLegacyError(res, 503, 'semua upstream AI sedang sibuk, coba lagi sebentar');
+  const jawaban = await legacyService.tanyaAI('Jawab dalam bahasa Indonesia: ' + q, 10);
+  if (!jawaban) return sendLegacyError(res, 503, 'upstream AI sedang limit/sibuk, coba lagi sebentar (owner bisa isi POLLINATIONS_API_KEY di .env server)');
   return sendLegacy(res, { pertanyaan: q, jawaban });
 });
 

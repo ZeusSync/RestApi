@@ -3,7 +3,7 @@
 // Logika endpoint lama (maknalagu, kacaurus, AI, TTS, dangerline).
 // Dipindah apa adanya dari index.js versi 1 supaya perilakunya tidak berubah.
 
-async function ambil(url, opsi = {}, timeout = 25000) {
+async function ambil(url, opsi = {}, timeout = 8000) {
   const c = new AbortController();
   const t = setTimeout(() => c.abort(), timeout);
   try {
@@ -19,11 +19,16 @@ function bersihTeks(s) {
     .trim();
 }
 
+const config = require('../config/env');
+
 // Coba beberapa upstream AI gratis bergantian; null kalau semua gagal.
-async function tanyaAI(prompt) {
+// POLLINATIONS_API_KEY opsional di .env: tanpa key, Pollinations membatasi
+// 30 balasan/hari per IP jaringan; dengan key limit itu hilang.
+async function tanyaAI(prompt, minPanjang = 40) {
   const kandidat = [
     async () => {
-      const r = await ambil('https://text.pollinations.ai/' + encodeURIComponent(prompt));
+      const headers = config.pollinationsApiKey ? { Authorization: 'Bearer ' + config.pollinationsApiKey } : {};
+      const r = await ambil('https://text.pollinations.ai/' + encodeURIComponent(prompt), { headers });
       const t = await r.text();
       if (!r.ok || /free limit|unlimited replies/i.test(t)) throw new Error('pollinations limit');
       return t;
@@ -48,13 +53,17 @@ async function tanyaAI(prompt) {
       return t;
     },
   ];
-  for (const fn of kandidat) {
-    try {
+  // Paralel: yang pertama berhasil dipakai, tidak menunggu upstream mati.
+  try {
+    return await Promise.any(kandidat.map(async (fn) => {
       const t = bersihTeks(await fn());
-      if (t.length >= 40) return t;
-    } catch (e) { /* coba berikutnya */ }
+      if (t.length < minPanjang) throw new Error('jawaban terlalu pendek');
+      return t;
+    }));
+  } catch (e) {
+    console.error('[ai] semua upstream gagal:', (e.errors || []).map((x) => x.message).join('; '));
+    return null;
   }
-  return null;
 }
 
 async function infoLagu(q) {

@@ -140,3 +140,15 @@ test('sesi dari origin lain ditolak, key salah tidak ditutupi sesi', async () =>
   assert.equal(salah.status, 401);
   assert.equal((await request(app).get('/api/dangerline')).status, 401);
 });
+
+test('record user bentuk lama tidak bikin endpoint 500, dongengline alias jalan', async () => {
+  const userService = require('../src/services/userService');
+  const lama = { id: 'lama', email: 'lama@revinza.test', plan: 'vip' };
+  userService.normalizeUser(lama);
+  assert.deepEqual(lama.apiKeys, []);
+  assert.equal(userService.consumeQuota(lama, 'GET /api/dangerline').left, 9999);
+  userService.refundQuota(lama, 'GET /api/dangerline');
+  const res = await request(app).get('/api/dongengline').set('Cookie', userCookie);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.result.judul, 'Danger Line');
+});
