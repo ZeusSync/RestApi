@@ -381,11 +381,45 @@ QRIS otomatis **belum** jalan — jangan klaim otomatis sebelum provider +
 webhook asli dipasang dan diverifikasi (`PAYMENT_PROVIDER`/`PAYMENT_API_KEY`
 di `.env.example`).
 
-### Yang sengaja tidak dibangun
+### Parity fungsi API publik (v2.4.0)
 
-Install-panel, subdomain gratis, dan panel-free token tidak dibangun: fitur
-itu membagikan akses server/panel dan butuh kredensial panel/VPS + token
-Cloudflare pemilik infrastruktur. Versi aman untuk owner sendiri sudah ada
-terpisah sebagai plugin subdo (config `.env` milik sendiri). Download
-YouTube MP4/MP3 langsung, HD/removebg upload, dan stalk IG/X/Threads/FF/ML
-juga belum: sumber publiknya butuh login, anti-bot, atau API berbayar.
+Fungsi disamakan dengan pola REST API publik sejenis, kode dan branding
+Revinza sendiri, tampilan hitam glass. Endpoint tersedia di `/api/...`,
+`/api/v1/...`, dan alias root `/download/...`, `/search/...`, `/tools/...`,
+`/canvas/...`, `/stalker/...`, `/ai/...` (API key + kuota sama).
+
+- Download: TikTok, Instagram, YouTube metadata+audio full,
+  `ytdownload` MP4 360/480/720 (stream bertanda tangan, maks 15 menit/25 MB,
+  kualitas aktual dilaporkan apa adanya; 480/720 bisa butuh `ffmpeg` server),
+  `ytmusik` audio full m4a/webm (bukan transcode MP3, field `mp3:null` jujur).
+- Search: YouTube/ytsearch, lagu, lirik, Wikipedia, TikTok, Deezer, Spotify
+  (query + link), Template Viral, Auralys (search/detail/lyric), Pinterest
+  (search/download; sumber bisa menolak IP server -> 503 jujur).
+- Tools: base64, hash, uuid, password, qrcode, whois, shortlink + statistik,
+  AM Finder, TempMail (provider publik bisa menolak IP server -> 503 jujur),
+  HD upload (ffmpeg lokal, bukan AI upscale), RemoveBG upload (butuh
+  `REMOVE_BG_API_KEY` sendiri, tanpa itu 503 jujur).
+- Canvas SVG hitam glass: quote/profile/welcome/lyric/nowplaying/fakecall,
+  lyricdev, cardisplay, fakeff, nanobanana, imgtoimg, ktj, fakecallandro,
+  fakecallios, igqc, postig, ttqc, igstory, spotifycover, profile-yt,
+  posterlagu, meme-hamburger (+ status job `:id` untuk lyricdev/posterlagu/
+  meme-hamburger). Hasil SVG/animasi SVG, bukan MP4; editimg/imgtoimg filter
+  lokal berlabel jujur, text2img AI image.
+- Stalker: GitHub, Roblox (groups/badges/games/presence/history publik),
+  Telegram, TikTok, X, Threads, Instagram, Free Fire, Mobile Legends.
+  Field yang tidak publik `null` + catatan; nickname FF/ML hanya bila
+  validator publik/env validator menjawab, tidak dikarang.
+- Halaman: docs kategori + TRY (cURL/JavaScript/Fetch/Node.js/Python/PHP,
+  salin endpoint/response), dashboard API key, `/beli` + `/harga`,
+  `/riwayat`, `/profile` (foto/nama custom, masa aktif, countdown reset),
+  `/system` + hamburger System Info Server, `/owner` (statistik detail,
+  grafik 7 hari sejak pencatatan dipasang, audit, atur paket/limit/token,
+  tandai order paid), `/installpanel`, `/subdomain`, `/panelfree`.
+- Checkout limit Rp1.000/50 (maks 5.000) dan Premium/VIP 7-90 hari.
+  QRIS otomatis belum aktif: env provider saja tidak cukup, perlu integrasi
+  webhook provider asli terverifikasi; order tetap `pending_manual`.
+- Subdomain butuh `CF_API_TOKEN` + zone Cloudflare Rev; panel free butuh
+  `PANEL_URL`/`PANEL_PTLA`/`PANEL_PTLC` + egg/location panel Rev (token
+  ledger/referral/ad jalan lokal, token tidak dipotong bila server gagal
+  dibuat); install panel menerima permintaan tanpa password VPS dan
+  instalasi dikerjakan owner. Semua nama env ada di `.env.example`.

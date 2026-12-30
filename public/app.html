@@ -131,6 +131,29 @@ th{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--dim)}
   background:linear-gradient(150deg,rgba(249,168,212,.34),rgba(255,255,255,.08));border-color:rgba(249,168,212,.55)}
 .hidden{display:none}
 
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.chip{border:1px solid var(--line2);border-radius:999px;padding:7px 15px;font-weight:900;font-size:13px;color:var(--ink);
+  background:rgba(255,255,255,.08);transition:.15s}
+.chip:hover{background:rgba(255,255,255,.18)}
+.chip.active{background:linear-gradient(135deg,rgba(255,255,255,.96),rgba(220,220,228,.9));color:#000}
+.bars{display:flex;align-items:flex-end;gap:10px;height:130px;padding-top:8px}
+.bars .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.bars .bar{width:100%;max-width:54px;border-radius:10px 10px 4px 4px;min-height:3px;
+  background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.35));transition:height .4s ease}
+.bars .bar.none{background:rgba(255,255,255,.10)}
+.bars small{color:var(--dim);font-weight:800;font-size:11px;text-align:center}
+.bars b{font-size:13px}
+.tag{display:inline-block;font-weight:900;font-size:12px;border:1px solid var(--line2);border-radius:999px;padding:2px 11px}
+.tag.paid{background:linear-gradient(135deg,#a7f3d0,#6ee7b7);color:#0b1026}
+.tag.pending{background:linear-gradient(135deg,#fde68a,#fcd34d);color:#0b1026}
+.bottomnav{width:min(620px,calc(100% - 24px))}
+label.lbl{display:block;font-weight:900;font-size:13px;margin:12px 0 6px}
+input[type=range]{width:100%;accent-color:#fff;padding:0}
+.audit{margin:0;padding-left:18px;line-height:1.9;font-weight:600;color:var(--muted)}
+.audit small{color:var(--dim)}
+.mono{font-family:ui-monospace,Consolas,Menlo,monospace;word-break:break-all}
+
+
 /* Hitam glass + smooth (Rev 2026-12-30): latar hitam, kaca gelap, blur ringan */
 :root{--ink:#f5f5f7;--muted:rgba(245,245,247,.86);--dim:rgba(245,245,247,.66);
   --glass:rgba(255,255,255,.06);--glass2:rgba(255,255,255,.09);--glass3:rgba(255,255,255,.14);
@@ -186,10 +209,14 @@ pre.code,.path,.baseurl code{background:rgba(255,255,255,.06)}
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const page = location.pathname.replace('/', '') || 'dashboard';
+const fmtRp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+const fmtNum = (n) => Number(n || 0).toLocaleString('id-ID');
+const fmtDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', {day:'numeric',month:'long',year:'numeric'}) : '-';
+const fmtDateTime = (d) => d ? new Date(d).toLocaleString('id-ID', {timeZone:'Asia/Jakarta'}) + ' WIB' : '-';
 let me = null, plans = null, toastTimer;
 
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2600); }
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),3200); }
 async function api(method, path, body){
   const res = await fetch(path, { method, credentials:'same-origin', headers:{'Content-Type':'application/json'},
     body: body ? JSON.stringify(body) : undefined });
@@ -197,19 +224,53 @@ async function api(method, path, body){
   if (!res.ok) { const e = new Error(j.message || ('Error ' + res.status)); e.status = res.status; throw e; }
   return j.data ?? j.result;
 }
+function showNotice(msg){ const n=$('#notice'); n.textContent=msg; n.classList.remove('hidden'); }
+
+/* jam WIB + countdown reset kuota + uptime, jalan realtime */
+function nextResetMs(){
+  const now = Date.now();
+  const shifted = new Date(now + 7*3600*1000);
+  return Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()+1) - 7*3600*1000;
+}
+function fmtDuration(totalSec){
+  totalSec = Math.max(0, Math.floor(totalSec));
+  const d = Math.floor(totalSec/86400), h = Math.floor(totalSec%86400/3600),
+        m = Math.floor(totalSec%3600/60), s = totalSec%60;
+  return (d ? d+' hari ' : '') + String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+}
+setInterval(() => {
+  document.querySelectorAll('[data-wib-clock]').forEach(el => {
+    el.textContent = new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace(/\./g,':') + ' WIB';
+  });
+  document.querySelectorAll('[data-reset-countdown]').forEach(el => {
+    el.textContent = fmtDuration((nextResetMs()-Date.now())/1000);
+  });
+  document.querySelectorAll('[data-uptime-from]').forEach(el => {
+    el.textContent = fmtDuration((Date.now()-Number(el.dataset.uptimeFrom))/1000);
+  });
+}, 1000);
+
+const ICON = (paths) => `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 const ICONS = {
-  '/':'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>',
-  '/dashboard':'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M17 6l2.5 2.5M14 9l2 2"/></svg>',
-  '/harga':'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l9 9-8 8-9-9z"/><circle cx="7.5" cy="8.5" r="1.6"/></svg>',
-  '/profile':'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>',
-  '/owner':'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h16M5 18 3.5 8 9 12l3-7 3 7 5.5-4L19 18z"/></svg>'};
-const NAV = [['/', 'Home'], ['/dashboard','API Key'], ['/harga','Harga'], ['/profile','Profil']];
+  '/': ICON('<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/>'),
+  '/dashboard': ICON('<circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M17 6l2.5 2.5M14 9l2 2"/>'),
+  '/beli': ICON('<path d="M3 12V4h8l9 9-8 8-9-9z"/><circle cx="7.5" cy="8.5" r="1.6"/>'),
+  '/riwayat': ICON('<path d="M4 5v5h5"/><path d="M4.5 10a8 8 0 1 1-.5 5"/><path d="M12 8v5l3.5 2"/>'),
+  '/profile': ICON('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/>'),
+  '/owner': ICON('<path d="M4 18h16M5 18 3.5 8 9 12l3-7 3 7 5.5-4L19 18z"/>')};
+const BOTTOM_NAV = [['/','Home'],['/dashboard','API Key'],['/beli','Beli'],['/riwayat','Riwayat'],['/profile','Profil']];
+const TOP_NAV = [['/','Home'],['/dashboard','API Key'],['/beli','Beli'],['/riwayat','Riwayat'],
+  ['/system','System'],['/installpanel','Install Panel'],['/subdomain','Subdomain'],
+  ['/panelfree','Panel Free'],['/profile','Profil']];
 function renderNav(){
-  const links = NAV.concat(me?.isOwner ? [['/owner','Owner']] : []);
-  const here = ['/app','/login'].includes(location.pathname) ? '/dashboard' : location.pathname;
-  $('#topNav').innerHTML = links.map(([href,label]) =>
+  const bottom = BOTTOM_NAV.concat(me?.isOwner ? [['/owner','Owner']] : []);
+  const top = TOP_NAV.concat(me?.isOwner ? [['/owner','Owner']] : []);
+  let here = location.pathname;
+  if (['/app','/login'].includes(here)) here = '/dashboard';
+  if (here === '/harga') here = '/beli';
+  $('#topNav').innerHTML = top.map(([href,label]) =>
     `<a href="${href}" class="${here===href?'active':''}">${label}</a>`).join('');
-  $('#bottomNav').innerHTML = links.map(([href,label]) =>
+  $('#bottomNav').innerHTML = bottom.map(([href,label]) =>
     `<a href="${href}" class="${here===href?'active':''}">${ICONS[href] || ''}${label}</a>`).join('');
 }
 function loginBox(){
@@ -223,7 +284,6 @@ function loginBox(){
     <a class="btn" href="/auth/google">Login dengan Google</a>
   </div>`;
 }
-function showNotice(msg){ const n=$('#notice'); n.textContent=msg; n.classList.remove('hidden'); }
 
 function quotaCard(){
   const q = me.quota;
@@ -231,12 +291,13 @@ function quotaCard(){
   return `<div class="card"><h2>Kuota Hari Ini</h2>
     <div class="meter"><i style="width:${pct}%"></i></div>
     <div class="kv">
-      <div><span>Terpakai</span><b>${q.used.toLocaleString('id-ID')}</b></div>
-      <div><span>Sisa</span><b>${q.left.toLocaleString('id-ID')}</b></div>
-      <div><span>Limit harian</span><b>${q.limit.toLocaleString('id-ID')}</b></div>
-      <div><span>Total request</span><b>${q.total.toLocaleString('id-ID')}</b></div>
+      <div><span>Terpakai</span><b>${fmtNum(q.used)}</b></div>
+      <div><span>Sisa kuota</span><b>${fmtNum(q.left)}</b></div>
+      <div><span>Limit harian</span><b>${fmtNum(q.limit)}</b></div>
+      <div><span>Total request</span><b>${fmtNum(q.total)}</b></div>
+      <div><span>Reset kuota dalam</span><b data-reset-countdown>–</b></div>
     </div>
-    <p class="sub" style="margin:12px 0 0">Reset jam 00:00 WIB. Request gagal tidak mengurangi kuota.${q.bonusLimit ? ` Termasuk saldo limit tambahan ${q.bonusLimit.toLocaleString('id-ID')}.` : ''}</p>
+    <p class="sub" style="margin:12px 0 0">Reset jam 00:00 WIB. Request gagal tidak mengurangi kuota.${q.bonusLimit ? ` Termasuk saldo limit tambahan ${fmtNum(q.bonusLimit)}.` : ''}</p>
   </div>`;
 }
 function keysCard(newKey){
@@ -271,114 +332,643 @@ window.revokeKey = async (id) => {
 };
 window.logout = async () => { await api('POST', '/auth/logout'); location.href = '/dashboard'; };
 window.saveName = async () => {
-  try { me = await api('PATCH', '/api/me', { name: $('#nameInput').value }); toast('Nama disimpan'); render(); }
+  try { me = await api('PATCH', '/api/me', { name: $('#nameInput').value }); toast('Nama disimpan, tidak akan tertimpa login Google'); render(); }
+  catch (e) { toast(e.message); }
+};
+/* foto profil custom: crop kotak tengah + resize 256x256 di browser */
+window.uploadPhoto = (input) => {
+  const file = input.files?.[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { toast('File harus gambar'); return; }
+  const img = new Image();
+  img.onload = async () => {
+    try {
+      const side = Math.min(img.width, img.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 256;
+      canvas.getContext('2d').drawImage(img,
+        (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, 256, 256);
+      const dataUri = canvas.toDataURL('image/jpeg', 0.85);
+      me = await api('PATCH', '/api/me', { picture: dataUri });
+      toast('Foto profil diganti');
+      render();
+    } catch (e) { toast(e.message); }
+    URL.revokeObjectURL(img.src);
+  };
+  img.onerror = () => toast('Gambar tidak bisa dibaca');
+  img.src = URL.createObjectURL(file);
+};
+window.resetPhoto = async () => {
+  try { me = await api('PATCH', '/api/me', { resetPicture: true }); toast('Balik ke foto Google'); render(); }
   catch (e) { toast(e.message); }
 };
 
 function dashboardPage(newKey){
   return `<h1>Dashboard</h1><p class="sub">Halo, <b>${esc(me.name)}</b>. Ini API key dan kuota kamu.</p>
-    ${quotaCard()}${keysCard(newKey)}`;
+    ${quotaCard()}${keysCard(newKey)}
+    <div class="card"><h2>Fitur Lain</h2><div class="row">
+      <a class="btn ghost" href="/beli">Beli Limit / Paket</a>
+      <a class="btn ghost" href="/riwayat">Riwayat</a>
+      <a class="btn ghost" href="/system">System</a>
+      <a class="btn ghost" href="/installpanel">Install Panel</a>
+      <a class="btn ghost" href="/subdomain">Subdomain Gratis</a>
+      <a class="btn ghost" href="/panelfree">Panel Free</a>
+    </div></div>`;
 }
 function profilePage(){
-  const exp = me.planExpiresAt ? new Date(me.planExpiresAt).toLocaleDateString('id-ID', {day:'numeric',month:'long',year:'numeric'}) : 'selamanya';
+  const exp = me.planExpiresAt ? fmtDate(me.planExpiresAt) : 'selamanya';
+  const sisaHari = me.planDaysLeft === null || me.planDaysLeft === undefined
+    ? (me.plan === 'free' ? '–' : 'selamanya') : me.planDaysLeft + ' hari';
+  const sess = me.session || {};
   return `<h1>Profil</h1><p class="sub">Akun Revinza API kamu.</p>
   <div class="card"><div class="profile">
     ${me.picture ? `<img class="avatar" src="${esc(me.picture)}" alt="">` : '<div class="avatar"></div>'}
     <div><div style="font-size:22px;font-weight:900">${esc(me.name)}</div>
     <div class="sub" style="margin:2px 0 8px">${esc(me.email)}</div>
     <span class="plan ${me.plan}">${esc(me.planLabel)}${me.isOwner ? ' · Owner' : ''}</span></div>
-  </div></div>
+  </div>
+  <div class="row" style="margin-top:16px">
+    <label class="btn ghost small" style="cursor:pointer">Ganti Foto
+      <input type="file" accept="image/*" class="hidden" onchange="uploadPhoto(this)"></label>
+    ${me.hasCustomPicture ? '<button class="btn ghost small" onclick="resetPhoto()">Balik Foto Google</button>' : ''}
+  </div>
+  <p class="sub" style="margin:10px 0 0">Foto dipotong kotak + diperkecil otomatis di browser kamu sebelum disimpan.</p>
+  </div>
   <div class="card"><h2>Detail Akun</h2><div class="kv">
     <div><span>Paket</span><b>${esc(me.planLabel)}</b></div>
-    <div><span>Masa aktif</span><b>${exp}</b></div>
-    <div><span>Member sejak</span><b>${new Date(me.createdAt).toLocaleDateString('id-ID')}</b></div>
-    <div><span>Login terakhir</span><b>${new Date(me.lastLoginAt).toLocaleString('id-ID')}</b></div>
+    <div><span>Masa aktif s.d.</span><b>${exp}</b></div>
+    <div><span>Sisa masa aktif</span><b>${sisaHari}</b></div>
+    <div><span>Sisa kuota hari ini</span><b>${fmtNum(me.quota.left)} / ${fmtNum(me.quota.limit)}</b></div>
+    <div><span>Reset kuota dalam</span><b data-reset-countdown>–</b></div>
+    <div><span>Total request</span><b>${fmtNum(me.totalRequests ?? me.quota.total)}</b></div>
+    <div><span>Member sejak</span><b>${fmtDate(me.memberSince || me.createdAt)}</b></div>
+    <div><span>Login terakhir</span><b>${fmtDateTime(me.lastLoginAt)}</b></div>
+    <div><span>Jumlah login</span><b>${fmtNum(me.loginCount || 0)}x</b></div>
+    <div><span>Sesi login</span><b>${esc(sess.method || 'Google')}${sess.expiresAt ? ' · berakhir ' + fmtDate(sess.expiresAt) : ''}</b></div>
   </div></div>
   ${quotaCard()}
+  ${keysCard()}
   <div class="card"><h2>Nama Tampilan</h2>
     <div class="row"><input id="nameInput" value="${esc(me.name)}" style="flex:1;min-width:200px">
     <button class="btn" onclick="saveName()">Simpan</button>
     <button class="btn danger" onclick="logout()">Logout</button></div>
+    <p class="sub" style="margin:12px 0 0">Nama custom tersimpan permanen dan tidak tertimpa saat login Google lagi.</p>
   </div>`;
 }
-function hargaPage(){
-  const fmt = (n) => n === 0 ? 'Rp0' : 'Rp' + n.toLocaleString('id-ID');
+
+/* ---------- beli / harga + checkout ---------- */
+function planPrice(type, days){
+  const per30 = plans[type].price;
+  return Math.max(500, Math.round((per30 * days / 30) / 500) * 500);
+}
+function orderRow(o){
+  const label = o.type === 'limit' ? `Limit +${fmtNum(o.amount)}`
+    : `${o.type === 'vip' ? 'VIP' : 'Premium'} ${o.days} hari`;
+  const paid = o.status === 'paid';
+  return `<tr><td class="mono">${esc(o.id)}</td><td>${label}</td><td>${fmtRp(o.price)}</td>
+    <td><span class="tag ${paid ? 'paid' : 'pending'}">${paid ? 'paid' : 'pending manual'}</span></td>
+    <td>${fmtDateTime(o.createdAt)}</td></tr>`;
+}
+function ordersTable(orders, withOwner){
+  if (!orders?.length) return '<p class="sub">Belum ada order.</p>';
+  return `<div class="scroll"><table><tr><th>Order</th><th>Isi</th><th>Harga</th><th>Status</th><th>Dibuat</th>${withOwner ? '<th>User</th><th>Aksi</th>' : ''}</tr>
+  ${orders.map(o => withOwner
+    ? orderRow(o).replace('</tr>', `<td>${esc(o.email)}</td><td>${o.status === 'paid' ? '' : `<button class="btn small" onclick="ownerMarkPaid('${o.id}')">Tandai Paid</button>`}</td></tr>`)
+    : orderRow(o)).join('')}
+  </table></div>`;
+}
+async function beliPage(){
+  const [pay, orders] = await Promise.all([
+    api('GET', '/api/payment-status').catch(() => null),
+    me ? api('GET', '/api/orders').catch(() => []) : Promise.resolve([]),
+  ]);
   const card = (key, hot) => { const p = plans[key]; return `<div class="plan-card${hot ? ' hot' : ''}">
-    <h3>${p.label}</h3><div class="price">${fmt(p.price)}</div><div class="sub" style="margin:0">per bulan</div>
-    <ul><li>${p.dailyQuota.toLocaleString('id-ID')} request/hari</li>
+    <h3>${p.label}</h3><div class="price">${fmtRp(p.price)}</div><div class="sub" style="margin:0">per 30 hari</div>
+    <ul><li>${fmtNum(p.dailyQuota)} request/hari</li>
     <li>${p.maxKeys} API key</li>
     <li>${key === 'free' ? 'Key otomatis' : 'Key custom revinza_kata'}</li>
     <li>Semua endpoint</li></ul>
     ${me?.plan === key ? '<span class="plan">Paket kamu sekarang</span>'
-      : key === 'free' ? '<a class="btn ghost" href="/dashboard">Mulai Gratis</a>'
-      : '<a class="btn" href="https://t.me/RevinzaHy" target="_blank" rel="noopener">Beli via Telegram</a>'}
+      : key === 'free' ? '<a class="btn ghost" href="/dashboard">Mulai Gratis</a>' : ''}
   </div>`; };
-  return `<h1>Harga</h1><p class="sub">Kuota reset jam 00:00 WIB. Pembayaran otomatis QRIS menyusul — sementara pembelian Premium/VIP lewat Telegram owner, paket langsung diaktifkan dari panel owner.</p>
-  <div class="plans">${card('free')}${card('premium', true)}${card('vip')}</div>`;
+  const checkout = me ? `
+  <div class="card"><h2>Beli Limit</h2>
+    <p class="sub">Saldo limit tambahan di atas kuota paket. Kelipatan 50, maksimal 5.000. Harga Rp1.000 per 50 limit.</p>
+    <label class="lbl">Jumlah limit: <b id="limitAmtLabel">500</b></label>
+    <input type="range" id="limitAmt" min="50" max="5000" step="50" value="500" oninput="updateBuyPrices()">
+    <div class="row" style="margin-top:10px">
+      <input id="limitAmtNum" type="number" min="50" max="5000" step="50" value="500" style="width:130px" oninput="syncLimit(this.value)">
+      <b style="font-size:20px" id="limitPrice">${fmtRp(10000)}</b>
+      <button class="btn" onclick="buyLimit()">Buat Order Limit</button>
+    </div>
+  </div>
+  <div class="card"><h2>Beli Premium / VIP</h2>
+    <p class="sub">Durasi 7–90 hari, harga otomatis dibulatkan ke Rp500 terdekat. Masa aktif ditambah dari sisa paket yang sama.</p>
+    <div class="row">
+      <select id="planType" onchange="updateBuyPrices()">
+        <option value="premium">Premium — 1.000/hari, 3 key</option>
+        <option value="vip">VIP — 10.000/hari, 10 key</option>
+      </select>
+      <label>Durasi <input id="planDays" type="number" min="7" max="90" value="30" style="width:90px" oninput="updateBuyPrices()"> hari</label>
+      <b style="font-size:20px" id="planPrice">${fmtRp(planPrice('premium',30))}</b>
+      <button class="btn" onclick="buyPlan()">Buat Order Paket</button>
+    </div>
+    <input type="range" id="planDaysRange" min="7" max="90" step="1" value="30" style="margin-top:14px"
+      oninput="document.querySelector('#planDays').value=this.value;updateBuyPrices()">
+  </div>
+  <div id="orderResult"></div>
+  <div class="card"><h2>Riwayat Order Kamu</h2>${ordersTable(orders)}</div>`
+  : `<div class="card"><h2>Beli Limit / Paket</h2>
+     <p class="sub">Login Google dulu buat beli limit tambahan atau paket Premium/VIP.</p>
+     <a class="btn" href="/auth/google">Login dengan Google</a></div>`;
+  return `<h1>Beli</h1>
+  <p class="sub">Kuota reset jam 00:00 WIB. ${pay && !pay.automatic
+    ? 'Pembayaran otomatis QRIS belum aktif — order dibuat sebagai <b>pending manual</b>: bayar ke owner, lalu owner konfirmasi dan limit/paket langsung aktif.'
+    : 'Selesaikan pembayaran sesuai instruksi, order aktif setelah terkonfirmasi.'}</p>
+  <div class="plans">${card('free')}${card('premium', true)}${card('vip')}</div>
+  <div style="height:18px"></div>
+  ${checkout}
+  <div class="card"><h2>Cara Bayar</h2>
+    <p class="sub" style="margin:0">${esc(pay?.instructions || 'Bayar manual ke owner, lalu owner konfirmasi dari panel.')}</p>
+    <p class="sub" style="margin:10px 0 0">Butuh bantuan? <a href="https://t.me/RevinzaHy" target="_blank" rel="noopener">Telegram @RevinzaHy</a></p>
+  </div>`;
 }
+window.syncLimit = (v) => { $('#limitAmt').value = v; updateBuyPrices(); };
+window.updateBuyPrices = () => {
+  const amt = Math.min(5000, Math.max(50, Math.round((+$('#limitAmt').value || 50)/50)*50));
+  $('#limitAmtLabel').textContent = fmtNum(amt);
+  $('#limitAmtNum').value = amt;
+  $('#limitPrice').textContent = fmtRp(amt/50*1000);
+  const days = Math.min(90, Math.max(7, +$('#planDays').value || 30));
+  $('#planDaysRange').value = days;
+  $('#planPrice').textContent = fmtRp(planPrice($('#planType').value, days));
+};
+async function createOrder(body){
+  try {
+    const order = await api('POST', '/api/checkout', body);
+    toast('Order dibuat: ' + order.id);
+    $('#orderResult').innerHTML = `<div class="card"><h2>Order ${esc(order.id)}</h2>
+      <div class="kv">
+        <div><span>Isi</span><b>${order.type === 'limit' ? 'Limit +' + fmtNum(order.amount) : order.type.toUpperCase() + ' ' + order.days + ' hari'}</b></div>
+        <div><span>Total bayar</span><b>${fmtRp(order.price)}</b></div>
+        <div><span>Status</span><b>${esc(order.status)}</b></div>
+      </div>
+      <p class="sub" style="margin:14px 0 0">${esc(order.payment?.instructions || '')}</p>
+      <div class="row" style="margin-top:12px">
+        <button class="btn ghost small" onclick="checkOrder('${order.id}')">Cek Status Order</button>
+        <a class="btn ghost small" href="https://t.me/RevinzaHy" target="_blank" rel="noopener">Konfirmasi via Telegram</a>
+      </div><p class="sub" id="orderStatus" style="margin:10px 0 0"></p></div>`;
+    $('#orderResult').scrollIntoView({behavior:'smooth'});
+  } catch (e) { toast(e.message); }
+}
+window.buyLimit = () => createOrder({ type:'limit', amount:+$('#limitAmtNum').value });
+window.buyPlan = () => createOrder({ type:$('#planType').value, days:+$('#planDays').value });
+window.checkOrder = async (id) => {
+  try {
+    const o = await api('GET', '/api/checkout/' + id);
+    $('#orderStatus').textContent = 'Status sekarang: ' + o.status + (o.paidAt ? ' (paid ' + fmtDateTime(o.paidAt) + ')' : ' — belum dikonfirmasi owner');
+    if (o.status === 'paid') { await loadMe(); }
+  } catch (e) { toast(e.message); }
+};
+
+/* ---------- riwayat + system ---------- */
+function dailyBars(daily7){
+  if (!daily7?.length) return '';
+  const max = Math.max(1, ...daily7.map(d => d.count || 0));
+  return `<div class="bars">${daily7.map(d => `
+    <div class="col"><b>${d.count === null ? '–' : fmtNum(d.count)}</b>
+      <div class="bar${d.count === null ? ' none' : ''}" style="height:${d.count === null ? 3 : Math.max(3, Math.round(d.count/max*72))}px"></div>
+      <small>${esc(d.date.slice(5))}${d.count === null ? '<br>belum tercatat' : ''}</small></div>`).join('')}
+  </div>`;
+}
+async function riwayatPage(){
+  const [r, orders] = await Promise.all([
+    api('GET', '/api/riwayat'),
+    me ? api('GET', '/api/orders').catch(() => []) : Promise.resolve(null),
+  ]);
+  const myHits = me ? Object.entries(me.hits || {}).sort((a,b) => b[1]-a[1]).slice(0,10) : [];
+  return `<h1>Riwayat</h1><p class="sub">Hit endpoint Revinza API${me ? ' dan order kamu' : ''}.</p>
+  <div class="card"><h2>Statistik Hit</h2><div class="kv">
+    <div><span>Request hari ini</span><b>${fmtNum(r.requestsToday)}</b></div>
+    <div><span>Total hit</span><b>${fmtNum(r.requestsTotal)}</b></div>
+    <div><span>Total endpoint</span><b>${fmtNum(r.totalEndpoints)}</b></div>
+  </div>
+  <h2 style="margin-top:22px">Request 7 Hari Terakhir</h2>
+  ${dailyBars(r.daily7)}
+  <p class="sub" style="margin:10px 0 0">Pencatatan harian mulai ${r.dailySince ? fmtDate(r.dailySince) : 'sekarang'}; hari sebelum itu tidak dikarang.</p>
+  </div>
+  <div class="card"><h2>Endpoint Terlaris</h2>
+  ${r.topEndpoints?.length ? `<div class="scroll"><table><tr><th>Endpoint</th><th>Hit</th></tr>
+    ${r.topEndpoints.map(e => `<tr><td class="mono">${esc(e.endpoint)}</td><td>${fmtNum(e.hits)}</td></tr>`).join('')}</table></div>`
+    : '<p class="sub">Belum ada hit tercatat.</p>'}
+  </div>
+  ${me ? `<div class="card"><h2>Hit Kamu</h2>
+    ${myHits.length ? `<div class="scroll"><table><tr><th>Endpoint</th><th>Hit</th></tr>
+      ${myHits.map(([ep,n]) => `<tr><td class="mono">${esc(ep)}</td><td>${fmtNum(n)}</td></tr>`).join('')}</table></div>`
+      : '<p class="sub">Belum ada request dari akunmu.</p>'}
+    </div>
+    <div class="card"><h2>Riwayat Order Kamu</h2>${ordersTable(orders)}</div>`
+  : '<div class="card"><p class="sub" style="margin:0">Login buat lihat hit dan riwayat order kamu sendiri. <a href="/dashboard">Login di dashboard</a></p></div>'}`;
+}
+function fmtBytes(n){
+  if (n === null || n === undefined) return '-';
+  const units = ['B','KB','MB','GB','TB']; let i = 0;
+  while (n >= 1024 && i < units.length-1) { n /= 1024; i++; }
+  return n.toFixed(i ? 1 : 0) + ' ' + units[i];
+}
+async function systemPage(){
+  const [info, docs] = await Promise.all([
+    api('GET', '/api/system-info'),
+    api('GET', '/api/docs').catch(() => null),
+  ]);
+  const endpoints = docs?.endpoints || info.endpoints || [];
+  const bootAt = Date.now() - info.uptimeSeconds*1000;
+  return `<h1>System</h1><p class="sub">Status server Revinza API, jam <b data-wib-clock>–</b>.</p>
+  <div class="card"><h2>Status Server</h2><div class="kv">
+    <div><span>Status</span><b>${info.status === 'ok' ? 'Online' : esc(info.status)}</b></div>
+    <div><span>Versi</span><b>v${esc(info.version)}</b></div>
+    <div><span>Uptime</span><b data-uptime-from="${bootAt}">${fmtDuration(info.uptimeSeconds)}</b></div>
+    <div><span>Total endpoint</span><b>${fmtNum(docs?.totalEndpoints ?? info.totalEndpoints)}</b></div>
+    <div><span>Total hit</span><b>${fmtNum(info.totalHits)}</b></div>
+    <div><span>Request hari ini</span><b>${fmtNum(info.requestsToday)}</b></div>
+    <div><span>CPU</span><b>${info.cpu.cores} core${info.cpu.usedPercent !== null ? ' · ' + info.cpu.usedPercent + '%' : ''}</b></div>
+    <div><span>RAM</span><b>${fmtBytes(info.memory.usedBytes)} / ${fmtBytes(info.memory.totalBytes)} (${info.memory.usedPercent}%)</b></div>
+    <div><span>Disk</span><b>${info.disk ? fmtBytes(info.disk.usedBytes) + ' / ' + fmtBytes(info.disk.totalBytes) + ' (' + info.disk.usedPercent + '%)' : '-'}</b></div>
+    <div><span>Runtime</span><b>Node ${esc(info.runtime.node)} · ${esc(info.runtime.platform)}/${esc(info.runtime.arch)}</b></div>
+  </div></div>
+  <div class="card"><h2>Request 7 Hari Terakhir</h2>${dailyBars(info.daily7)}</div>
+  <div class="card"><h2>Daftar Endpoint (${endpoints.length})</h2>
+    <div class="scroll" style="max-height:480px"><table><tr><th>Method</th><th>Endpoint</th><th>Kategori</th></tr>
+    ${endpoints.map(e => `<tr><td><span class="tag">${esc(e.method)}</span></td>
+      <td class="mono">${esc(e.path)}<br><small>${esc(e.title || e.name || '')}</small></td>
+      <td>${esc(e.cat || e.category || '')}</td></tr>`).join('')}
+    </table></div>
+    <p class="sub" style="margin:12px 0 0">Coba langsung di <a href="/#docs">dokumentasi TRY</a>.</p>
+  </div>`;
+}
+
+/* ---------- owner ---------- */
 async function ownerPage(){
   const s = await api('GET', '/api/owner/stats');
+  const chips = [50,250,500,1000,5000];
   return `<h1>Panel Owner</h1><p class="sub">Statistik dan pengaturan user Revinza API.</p>
   <div class="card"><h2>Statistik</h2><div class="kv">
-    <div><span>Total user</span><b>${s.totalUsers}</b></div>
+    <div><span>Total user</span><b>${fmtNum(s.totalUsers)}</b></div>
+    <div><span>User baru hari ini</span><b>${fmtNum(s.newUsersToday)}</b></div>
+    <div><span>Login hari ini</span><b>${fmtNum(s.loginsToday)}</b></div>
+    <div><span>Aktif hari ini</span><b>${fmtNum(s.activeToday)}</b></div>
     <div><span>Free / Premium / VIP</span><b>${s.byPlan.free} / ${s.byPlan.premium} / ${s.byPlan.vip}</b></div>
-    <div><span>Request hari ini</span><b>${s.requestsToday.toLocaleString('id-ID')}</b></div>
-    <div><span>Total request</span><b>${s.requestsTotal.toLocaleString('id-ID')}</b></div>
+    <div><span>Pending (belum login)</span><b>${fmtNum(s.pendingCount)}</b></div>
+    <div><span>Request hari ini</span><b>${fmtNum(s.requestsToday)}</b></div>
+    <div><span>Total request</span><b>${fmtNum(s.requestsTotal)}</b></div>
+    <div><span>Saldo limit beredar</span><b>${fmtNum(s.bonusCirculating)}</b></div>
+    <div><span>Order pending</span><b>${fmtNum(s.pendingOrders)}</b></div>
   </div>
-  ${s.topEndpoints.length ? `<h2 style="margin-top:20px">Endpoint Terlaris</h2><div class="scroll"><table>
+  <h2 style="margin-top:22px">Request 7 Hari Terakhir</h2>
+  ${dailyBars(s.daily7)}
+  <p class="sub" style="margin:10px 0 0">Pencatatan harian mulai ${s.dailySince ? fmtDate(s.dailySince) : 'sekarang'}; hari sebelum itu tidak dikarang.</p>
+  ${s.topEndpoints.length ? `<h2 style="margin-top:20px">Top 5 Endpoint</h2><div class="scroll"><table>
     <tr><th>Endpoint</th><th>Hit</th></tr>
-    ${s.topEndpoints.map(e => `<tr><td><code>${esc(e.endpoint)}</code></td><td>${e.hits}</td></tr>`).join('')}
+    ${s.topEndpoints.map(e => `<tr><td class="mono">${esc(e.endpoint)}</td><td>${fmtNum(e.hits)}</td></tr>`).join('')}
   </table></div>` : ''}
   </div>
-  <div class="card"><h2>Atur Paket / Tambah Limit</h2>
+  <div class="card"><h2>Order Pending (konfirmasi pembayaran)</h2>
+    ${ordersTable(s.pendingOrdersList, true)}
+    <p class="sub" style="margin:12px 0 0">Pembayaran otomatis QRIS: <b>${s.payment?.automatic ? 'aktif' : 'belum aktif (manual)'}</b>${s.payment?.providerConfigured ? ' — env provider terisi, tapi integrasi/webhook belum terverifikasi jadi tetap manual.' : ' — env provider belum terisi.'}</p>
+  </div>
+  <div class="card"><h2>Atur Paket / Limit User</h2>
+    <label class="lbl">Email user</label>
+    <input id="ownEmail" placeholder="email user" style="width:100%">
+    <label class="lbl">Paket</label>
     <div class="row">
-      <input id="ownEmail" placeholder="email user" style="flex:1;min-width:200px">
       <select id="ownPlan"><option value="free">Free</option><option value="premium">Premium</option><option value="vip">VIP</option></select>
-      <input id="ownMonths" type="number" value="1" min="1" max="36" style="width:90px" title="bulan">
+      <label><input id="ownMonths" type="number" value="1" min="1" max="36" style="width:80px"> bulan</label>
       <button class="btn" onclick="ownerPlan()">Atur Paket</button>
+      <button class="btn danger" onclick="ownerRevokeFree()">Cabut ke Free</button>
     </div>
-    <div class="row" style="margin-top:12px">
-      <input id="ownAmount" type="number" value="50" min="1" max="100000" style="width:140px" title="jumlah limit">
-      <button class="btn ghost" onclick="ownerLimit()">Tambah Limit ke Email di Atas</button>
+    <label class="lbl">Tambah / kurangi saldo limit</label>
+    <div class="chips">${chips.map(n => `<button type="button" class="chip" onclick="ownerLimitChip(${n},this)">+${fmtNum(n)}</button>`).join('')}</div>
+    <div class="row">
+      <input id="ownAmount" type="number" value="50" min="-100000" max="100000" style="width:150px" title="jumlah limit, negatif untuk mengurangi">
+      <button class="btn ghost" onclick="ownerLimit()">Terapkan Limit</button>
     </div>
-    <p class="sub" style="margin:12px 0 0">Email yang belum pernah login juga bisa dikasih paket/limit dulu — aktif pas dia login Google.</p>
+    <p class="sub" style="margin:12px 0 0">Jumlah 1–100.000; isi negatif (mis. -250) buat mengurangi saldo. Email yang belum pernah login juga bisa dikasih paket/limit dulu — aktif pas dia login Google.</p>
+  </div>
+  <div class="card"><h2>Token Panel Free</h2>
+    <div class="row">
+      <input id="ownTokenEmail" placeholder="email user (sudah login)" style="flex:1;min-width:200px">
+      <input id="ownTokenAmount" type="number" value="50" style="width:120px">
+      <button class="btn ghost" onclick="ownerPanelToken()">Atur Token</button>
+    </div>
+  </div>
+  ${s.pending?.length ? `<div class="card"><h2>Pending Belum Login</h2><div class="scroll"><table>
+    <tr><th>Email</th><th>Paket</th><th>Masa aktif</th><th>Saldo limit</th></tr>
+    ${s.pending.map(p => `<tr><td>${esc(p.email)}</td><td>${esc(p.plan)}</td>
+      <td>${p.planExpiresAt ? fmtDate(p.planExpiresAt) : '-'}</td><td>${fmtNum(p.bonusLimit)}</td></tr>`).join('')}
+  </table></div></div>` : ''}
+  <div class="card"><h2>Aktivitas Owner Terakhir</h2>
+    ${s.audit?.length ? `<ul class="audit">${s.audit.map(a =>
+      `<li><b>${esc(a.action)}</b> ${esc(a.detail)} <small>· ${fmtDateTime(a.at)}${a.actor ? ' · oleh ' + esc(a.actor) : ''}</small></li>`).join('')}</ul>`
+      : '<p class="sub">Belum ada aktivitas tercatat.</p>'}
   </div>
   <div class="card"><h2>Daftar User</h2><div class="scroll"><table>
-    <tr><th>User</th><th>Paket</th><th>Kuota hari ini</th><th>Total</th><th>Key</th></tr>
+    <tr><th>User</th><th>Paket</th><th>Masa aktif</th><th>Kuota hari ini</th><th>Saldo limit</th><th>Total</th><th>Key</th><th>Login terakhir</th></tr>
     ${s.users.map(u => `<tr><td><b>${esc(u.name)}</b><br><small>${esc(u.email)}</small></td>
-      <td>${esc(u.planLabel)}${u.planExpiresAt ? '<br><small>s.d. ' + new Date(u.planExpiresAt).toLocaleDateString('id-ID') + '</small>' : ''}</td>
-      <td>${u.quota.used}/${u.quota.limit}</td><td>${u.quota.total}</td><td>${u.apiKeys.length}</td></tr>`).join('')
-      || '<tr><td colspan="5">Belum ada user.</td></tr>'}
+      <td>${esc(u.planLabel)}</td>
+      <td>${u.planExpiresAt ? fmtDate(u.planExpiresAt) + (u.planDaysLeft !== null ? `<br><small>sisa ${u.planDaysLeft} hari</small>` : '') : 'selamanya'}</td>
+      <td>${fmtNum(u.quota.used)}/${fmtNum(u.quota.limit)}</td>
+      <td>${fmtNum(u.quota.bonusLimit)}</td><td>${fmtNum(u.quota.total)}</td><td>${u.apiKeys.length}</td>
+      <td>${fmtDateTime(u.lastLoginAt)}</td></tr>`).join('')
+      || '<tr><td colspan="8">Belum ada user.</td></tr>'}
   </table></div></div>`;
 }
 window.ownerPlan = async () => {
+  const email = $('#ownEmail').value.trim(), plan = $('#ownPlan').value, months = +$('#ownMonths').value;
+  if (!email) { toast('Isi email dulu'); return; }
+  if (!confirm(`Atur paket ${email} jadi ${plan}${plan === 'free' ? '' : ' selama ' + months + ' bulan'}?`)) return;
   try {
-    const r = await api('POST', '/api/owner/plan', { email: $('#ownEmail').value, plan: $('#ownPlan').value, months: +$('#ownMonths').value });
+    const r = await api('POST', '/api/owner/plan', { email, plan, months });
     toast(r.pending ? 'Tersimpan, aktif saat user login' : 'Paket diatur');
     render();
   } catch (e) { toast(e.message); }
 };
-window.ownerLimit = async () => {
+window.ownerRevokeFree = async () => {
+  const email = $('#ownEmail').value.trim();
+  if (!email) { toast('Isi email dulu'); return; }
+  if (!confirm(`Cabut paket ${email} ke Free sekarang? Masa aktif Premium/VIP-nya hilang.`)) return;
   try {
-    const r = await api('POST', '/api/owner/limit', { email: $('#ownEmail').value, amount: +$('#ownAmount').value });
-    toast(r.pending ? 'Tersimpan, aktif saat user login' : 'Limit ditambah');
+    const r = await api('POST', '/api/owner/plan', { email, plan: 'free', months: 1 });
+    toast(r.pending ? 'Tersimpan, berlaku saat user login' : 'Sudah dicabut ke Free');
+    render();
+  } catch (e) { toast(e.message); }
+};
+window.ownerLimitChip = (n, el) => {
+  $('#ownAmount').value = n;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+};
+window.ownerLimit = async () => {
+  const email = $('#ownEmail').value.trim(), amount = +$('#ownAmount').value;
+  if (!email) { toast('Isi email dulu'); return; }
+  if (!amount || Math.abs(amount) > 100000) { toast('Jumlah limit 1–100.000 (negatif untuk mengurangi)'); return; }
+  if (!confirm(amount > 0
+    ? `Tambah ${fmtNum(amount)} limit ke ${email}?`
+    : `Kurangi ${fmtNum(-amount)} limit dari ${email}? Saldo tidak akan di bawah 0.`)) return;
+  try {
+    const r = await api('POST', '/api/owner/limit', { email, amount });
+    toast((r.pending ? 'Tersimpan, aktif saat user login. ' : '') + 'Saldo limit sekarang ' + fmtNum(r.bonusLimit));
+    render();
+  } catch (e) { toast(e.message); }
+};
+window.ownerMarkPaid = async (id) => {
+  if (!confirm('Tandai order ' + id + ' paid? Limit/paket langsung ditambah ke user.')) return;
+  try { await api('POST', '/api/owner/orders/' + id + '/paid'); toast('Order paid, limit/paket ditambah'); render(); }
+  catch (e) { toast(e.message); }
+};
+window.ownerPanelToken = async () => {
+  const email = $('#ownTokenEmail').value.trim(), amount = +$('#ownTokenAmount').value;
+  if (!email || !amount) { toast('Isi email dan jumlah token'); return; }
+  if (!confirm(`Atur token panel free ${email} sebesar ${amount > 0 ? '+' : ''}${amount}?`)) return;
+  try {
+    const r = await api('POST', '/api/panelfree/owner/token', { email, amount });
+    toast('Saldo token ' + email + ': ' + fmtNum(r.tokens));
+  } catch (e) { toast(e.message); }
+};
+
+/* ---------- install panel / subdomain / panel free ---------- */
+async function installpanelPage(){
+  const h = await api('GET', '/api/installpanel/history');
+  return `<h1>Install Panel</h1>
+  <p class="sub">Minta owner install panel Pterodactyl di VPS kamu. <b>Password VPS jangan pernah dikirim lewat web ini</b> — owner akan menghubungimu untuk akses yang aman.</p>
+  ${h.configured ? `<div class="card"><h2>Permintaan Instalasi</h2>
+    <label class="lbl">IP / host VPS</label><input id="ipHost" placeholder="203.0.113.10" style="width:100%">
+    <div class="row">
+      <span><label class="lbl">Username SSH</label><input id="ipUser" value="root" style="width:140px"></span>
+      <span><label class="lbl">Port SSH</label><input id="ipPort" type="number" value="22" style="width:110px"></span>
+    </div>
+    <label class="lbl">Domain panel (opsional)</label><input id="ipPanelDomain" placeholder="panel.domainkamu.com" style="width:100%">
+    <label class="lbl">Domain node (opsional)</label><input id="ipNodeDomain" placeholder="node.domainkamu.com" style="width:100%">
+    <label class="lbl">Catatan (opsional)</label><input id="ipNote" placeholder="OS Ubuntu 22.04, RAM 4GB…" style="width:100%">
+    <div style="height:16px"></div>
+    <button class="btn" onclick="submitInstallPanel()">Kirim Permintaan</button>
+  </div>`
+  : `<div class="notice">Install panel belum aktif di server ini. Owner perlu mengaktifkan INSTALLPANEL_ENABLED=1 di .env server dulu.</div>`}
+  <div class="card"><h2>Riwayat Permintaan</h2>
+  ${h.items?.length ? `<div class="scroll"><table><tr><th>Host</th><th>Domain panel</th><th>Status</th><th>Dibuat</th>${me.isOwner ? '<th>User</th>' : ''}</tr>
+    ${h.items.map(r => `<tr><td class="mono">${esc(r.host)}:${r.port}</td><td>${esc(r.panelDomain || '-')}</td>
+      <td><span class="tag pending">${esc(r.status)}</span></td><td>${fmtDateTime(r.createdAt)}</td>
+      ${me.isOwner ? `<td>${esc(r.email)}</td>` : ''}</tr>`).join('')}</table></div>`
+    : '<p class="sub">Belum ada permintaan.</p>'}
+  </div>`;
+}
+window.submitInstallPanel = async () => {
+  try {
+    await api('POST', '/api/installpanel/request', {
+      host: $('#ipHost').value, username: $('#ipUser').value, port: +$('#ipPort').value,
+      panelDomain: $('#ipPanelDomain').value, nodeDomain: $('#ipNodeDomain').value,
+      note: $('#ipNote').value,
+    });
+    toast('Permintaan diterima, menunggu owner');
     render();
   } catch (e) { toast(e.message); }
 };
 
+async function subdomainPage(){
+  const h = await api('GET', '/api/subdomain/history');
+  return `<h1>Subdomain Gratis</h1>
+  <p class="sub">Buat subdomain ${h.zone ? 'di <b>' + esc(h.zone) + '</b>' : ''} yang menunjuk ke server kamu. Maksimal ${h.maxPerUser} per user.</p>
+  ${h.configured ? `<div class="card"><h2>Buat Subdomain</h2>
+    <label class="lbl">Nama subdomain</label>
+    <div class="row"><input id="sdLabel" placeholder="botku" style="flex:1;min-width:160px">
+      <b>.${esc(h.zone || 'domain')}</b></div>
+    <div class="row">
+      <span><label class="lbl">Type</label>
+        <select id="sdType"><option value="A">A (IP)</option><option value="CNAME">CNAME (hostname)</option></select></span>
+      <span style="flex:1;min-width:200px"><label class="lbl">Target</label>
+        <input id="sdTarget" placeholder="203.0.113.10" style="width:100%"></span>
+    </div>
+    <div style="height:16px"></div>
+    <button class="btn" onclick="createSubdomain()">Buat Subdomain</button>
+  </div>`
+  : `<div class="notice">Subdomain belum aktif: owner perlu mengisi CF_API_TOKEN dan CF_ZONE_ID/CF_ZONE_NAME (Cloudflare) di .env server dulu.</div>`}
+  <div class="card"><h2>Subdomain Kamu (${h.items.length}/${h.maxPerUser})</h2>
+  ${h.items.length ? `<div class="scroll"><table><tr><th>Subdomain</th><th>Type</th><th>Target</th><th>Dibuat</th><th></th></tr>
+    ${h.items.map(s => `<tr><td class="mono">${esc(s.fqdn)}</td><td>${esc(s.type)}</td>
+      <td class="mono">${esc(s.target)}</td><td>${fmtDate(s.createdAt)}</td>
+      <td><button class="btn danger small" onclick="deleteSubdomain('${s.id}')">Hapus</button></td></tr>`).join('')}
+    </table></div>` : '<p class="sub">Belum ada subdomain.</p>'}
+  </div>`;
+}
+window.createSubdomain = async () => {
+  try {
+    const item = await api('POST', '/api/subdomain/create', {
+      label: $('#sdLabel').value, type: $('#sdType').value, target: $('#sdTarget').value,
+    });
+    toast('Subdomain dibuat: ' + item.fqdn);
+    render();
+  } catch (e) { toast(e.message); }
+};
+window.deleteSubdomain = async (id) => {
+  if (!confirm('Hapus subdomain ini? DNS-nya langsung dicabut.')) return;
+  try { await api('DELETE', '/api/subdomain/' + id); toast('Subdomain dihapus'); render(); }
+  catch (e) { toast(e.message); }
+};
+
+let adTimer = null;
+async function panelfreePage(){
+  const s = await api('GET', '/api/panelfree/status');
+  const refParam = new URLSearchParams(location.search).get('ref') || '';
+  const server = s.server;
+  return `<h1>Panel Free</h1>
+  <p class="sub">Server panel gratis pakai token. Kumpulkan token dari ad harian dan referral, lalu tukar jadi server.</p>
+  ${s.configured ? '' : `<div class="notice">Server panel belum aktif: owner perlu mengisi PANEL_URL, PANEL_PTLA, dan PANEL_PTLC di .env. Token, referral, dan ad di bawah tetap jalan dan tersimpan.</div>`}
+  <div class="card"><h2>Token Kamu</h2><div class="kv">
+    <div><span>Saldo token</span><b>${fmtNum(s.tokens)}</b></div>
+    <div><span>Biaya buat server</span><b>${fmtNum(s.costs.create)} token / 30 hari</b></div>
+    <div><span>Perpanjang</span><b>${fmtNum(s.costs.extendPerDay)} token/hari</b></div>
+    <div><span>Reward ad</span><b>+${fmtNum(s.costs.adReward)} token</b></div>
+  </div>
+  <div class="row" style="margin-top:16px">
+    <button class="btn" id="adBtn" onclick="startAd()">Tonton Ad (+${fmtNum(s.costs.adReward)} token)</button>
+    <span class="sub" id="adStatus" style="margin:0"></span>
+  </div>
+  ${s.ledger?.length ? `<h2 style="margin-top:20px">Riwayat Token</h2><div class="scroll"><table>
+    <tr><th>Perubahan</th><th>Keterangan</th><th>Saldo</th><th>Waktu</th></tr>
+    ${s.ledger.map(e => `<tr><td>${e.delta > 0 ? '+' : ''}${fmtNum(e.delta)}</td><td>${esc(e.reason)}</td>
+      <td>${fmtNum(e.balanceAfter)}</td><td>${fmtDateTime(e.at)}</td></tr>`).join('')}</table></div>` : ''}
+  </div>
+  <div class="card"><h2>Server Kamu</h2>
+  ${server ? `<div class="kv">
+      <div><span>Nama</span><b>${esc(server.name)}</b></div>
+      <div><span>Username panel</span><b>${esc(s.username || '-')}</b></div>
+      <div><span>Aktif s.d.</span><b>${fmtDate(server.expiresAt)}</b></div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn small" onclick="panelPower('start')">Start</button>
+      <button class="btn ghost small" onclick="panelPower('restart')">Restart</button>
+      <button class="btn ghost small" onclick="panelPower('stop')">Stop</button>
+      <button class="btn ghost small" onclick="panelResources()">Cek Resource</button>
+      <button class="btn ghost small" onclick="panelResetPassword()">Reset Password Panel</button>
+      <button class="btn danger small" onclick="panelDelete()">Hapus Server</button>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <label>Perpanjang <input id="extendDays" type="number" value="7" min="1" max="90" style="width:80px"> hari
+        (${fmtNum(s.costs.extendPerDay)} token/hari)</label>
+      <button class="btn ghost" onclick="panelExtend()">Perpanjang</button>
+    </div>
+    <p class="sub mono" id="panelOut" style="margin:12px 0 0"></p>`
+  : `<p class="sub">Belum punya server. Buat server 30 hari seharga ${fmtNum(s.costs.create)} token${s.configured && !s.createReady ? ' (panel belum siap: egg/location belum diatur owner)' : ''}.</p>
+    <div class="row"><input id="serverName" placeholder="nama server" value="server-revinza" style="flex:1;min-width:180px">
+    <button class="btn" onclick="panelCreate()">Buat Server (${fmtNum(s.costs.create)} token)</button></div>
+    <p class="sub mono" id="panelOut" style="margin:12px 0 0"></p>`}
+  </div>
+  <div class="card"><h2>Referral</h2>
+    <p class="sub">Kode kamu: <b class="mono">${esc(s.referralCode)}</b> · sudah mengundang ${fmtNum(s.referralCount)} orang.
+    Kamu dan temanmu sama-sama dapat +${fmtNum(s.costs.referralReward)} token.</p>
+    <div class="row">
+      <button class="btn ghost small" onclick="copyReferral('${esc(s.referralCode)}')">Salin Link Referral</button>
+    </div>
+    ${s.referredBy ? '<p class="sub" style="margin:12px 0 0">Kamu sudah pernah klaim kode referral.</p>'
+    : `<div class="row" style="margin-top:14px">
+        <input id="refCode" placeholder="kode referral teman" value="${esc(refParam)}" style="flex:1;min-width:180px">
+        <button class="btn" onclick="claimReferral()">Klaim +${fmtNum(s.costs.referralReward)} Token</button>
+      </div>`}
+  </div>`;
+}
+window.copyReferral = async (code) => {
+  await navigator.clipboard.writeText(location.origin + '/panelfree?ref=' + code);
+  toast('Link referral tersalin');
+};
+window.claimReferral = async () => {
+  try { await api('POST', '/api/panelfree/referral', { code: $('#refCode').value }); toast('Referral berhasil'); render(); }
+  catch (e) { toast(e.message); }
+};
+window.startAd = async () => {
+  try {
+    const s = await api('POST', '/api/panelfree/token/ad/start');
+    const btn = $('#adBtn'), status = $('#adStatus');
+    btn.disabled = true;
+    let sisa = s.waitSeconds;
+    const tick = () => {
+      status.textContent = sisa > 0 ? `Tunggu ${sisa} detik…` : 'Mengklaim token…';
+      if (sisa <= 0) {
+        clearInterval(adTimer);
+        api('POST', '/api/panelfree/token/ad/claim', { claimId: s.claimId })
+          .then(() => { toast('+' + s.reward + ' token dari ad'); render(); })
+          .catch(e => { toast(e.message); btn.disabled = false; status.textContent = ''; });
+        return;
+      }
+      sisa -= 1;
+    };
+    tick();
+    adTimer = setInterval(tick, 1000);
+  } catch (e) { toast(e.message); }
+};
+window.panelCreate = async () => {
+  if (!confirm('Buat server panel free? Token dipotong hanya kalau server berhasil dibuat.')) return;
+  try {
+    const r = await api('POST', '/api/panelfree/create', { name: $('#serverName').value });
+    toast('Server dibuat');
+    await render();
+    const out = $('#panelOut');
+    if (out) out.textContent = `Login panel: ${r.panelUrl || ''} · username: ${r.panelUsername || ''}`
+      + (r.panelPassword ? ` · password (simpan sekarang, hanya tampil sekali): ${r.panelPassword}` : ' · password lama tetap berlaku, atau reset password panel.');
+  } catch (e) { toast(e.message); }
+};
+window.panelExtend = async () => {
+  const days = +$('#extendDays').value;
+  if (!confirm(`Perpanjang server ${days} hari?`)) return;
+  try { await api('POST', '/api/panelfree/extend', { days }); toast('Server diperpanjang'); render(); }
+  catch (e) { toast(e.message); }
+};
+window.panelPower = async (signal) => {
+  try { await api('POST', '/api/panelfree/power', { signal }); toast('Power ' + signal + ' dikirim'); }
+  catch (e) { toast(e.message); }
+};
+window.panelResources = async () => {
+  try {
+    const r = await api('GET', '/api/panelfree/resources');
+    const res = r.resources || {};
+    $('#panelOut').textContent = `Status: ${r.current_state || '-'} · RAM: ${fmtBytes(res.memory_bytes)} · CPU: ${res.cpu_absolute ?? '-'}% · Disk: ${fmtBytes(res.disk_bytes)}`;
+  } catch (e) { toast(e.message); }
+};
+window.panelResetPassword = async () => {
+  if (!confirm('Reset password panel? Password lama langsung tidak berlaku.')) return;
+  try {
+    const r = await api('POST', '/api/panelfree/reset-password');
+    $('#panelOut').textContent = `Login panel: ${r.panelUrl} · username: ${r.panelUsername} · password baru (simpan sekarang): ${r.panelPassword}`;
+    toast('Password panel diganti');
+  } catch (e) { toast(e.message); }
+};
+window.panelDelete = async () => {
+  if (!confirm('Hapus server panel free? Semua file di dalamnya hilang dan token tidak kembali.')) return;
+  try { await api('POST', '/api/panelfree/delete'); toast('Server dihapus'); render(); }
+  catch (e) { toast(e.message); }
+};
+
+/* ---------- render ---------- */
 async function loadMe(){
   try { me = await api('GET', '/api/me'); }
   catch (e) { me = null; if (e.status && e.status !== 401) showNotice('Cek login gagal (' + e.status + '): ' + e.message); }
 }
+const TITLES = { dashboard:'Dashboard', beli:'Beli', harga:'Beli', riwayat:'Riwayat', system:'System',
+  profile:'Profil', owner:'Panel Owner', installpanel:'Install Panel', subdomain:'Subdomain Gratis',
+  panelfree:'Panel Free', login:'Masuk', app:'Dashboard' };
 async function render(newKey){
   renderNav();
+  document.title = 'Revinza API — ' + (TITLES[page] || 'Dashboard');
   const el = $('#content');
   try {
-    if (page === 'harga'){ el.innerHTML = hargaPage(); return; }
+    if (page === 'beli' || page === 'harga'){ el.innerHTML = await beliPage(); return; }
+    if (page === 'riwayat'){ el.innerHTML = await riwayatPage(); return; }
+    if (page === 'system'){ el.innerHTML = await systemPage(); return; }
     if (!me){ el.innerHTML = loginBox(); return; }
     if (page === 'profile') el.innerHTML = profilePage();
     else if (page === 'owner') el.innerHTML = me.isOwner ? await ownerPage()
       : '<h1>Panel Owner</h1><p class="sub">Halaman ini khusus owner.</p>';
+    else if (page === 'installpanel') el.innerHTML = await installpanelPage();
+    else if (page === 'subdomain') el.innerHTML = await subdomainPage();
+    else if (page === 'panelfree') el.innerHTML = await panelfreePage();
     else el.innerHTML = dashboardPage(newKey);
   } catch (e) { el.innerHTML = `<div class="notice">${esc(e.message)}</div>`; }
 }

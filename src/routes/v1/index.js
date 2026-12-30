@@ -13,6 +13,7 @@ const media = require('../../controllers/mediaController').v1;
 const extra = require('../../controllers/extraController').v1;
 const asyncHandler = require('../../utils/asyncHandler');
 const ApiError = require('../../utils/ApiError');
+const parityRouter = require('../parity');
 const pkg = require('../../../package.json');
 
 const router = express.Router();
@@ -73,6 +74,16 @@ router.get('/scrape', asyncHandler(async (req, res) => {
   try { return sendSuccess(res, 200, 'Hasil scrape', await scrapeUrl(url)); }
   catch (e) { throw new ApiError(422, e.message, 'SCRAPE_FAILED'); }
 }));
+
+// Parity: endpoint baru + alias, bentuk respons v1. Auth+kuota+limiter
+// v1 di atas sudah jalan, jadi auth parity dilewati (kuota tidak dobel).
+// Dipasang sebelum route tahap 2/3 di bawah: yang sama dijawab handler
+// yang sama, spotify search & roblox kaya dapat perilaku barunya.
+router.use((req, res, next) => {
+  req.parityFormat = 'v1';
+  req.paritySkipAuth = true;
+  next();
+}, parityRouter);
 
 // Tahap 2: Download + Search.
 router.get('/download/tiktok', media.tiktok);

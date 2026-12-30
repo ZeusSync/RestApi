@@ -8,6 +8,7 @@ const docsRouter = require('./routes/docs');
 const authRouter = require('./routes/auth');
 const legacyRouter = require('./routes/legacy');
 const v1Router = require('./routes/v1');
+const parityRouter = require('./routes/parity');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 function createApp() {
@@ -29,6 +30,9 @@ function createApp() {
   app.use('/', authRouter);
   app.use('/api/v1', v1Router);
   app.use('/api', legacyRouter);
+  // Alias root gaya API publik: /download/* /search/* /tools/* dst.
+  // Auth per-route di parity router, path lain tetap fallthrough.
+  app.use('/', parityRouter);
 
   app.use(notFound);
   app.use(errorHandler);

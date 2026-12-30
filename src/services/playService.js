@@ -5,6 +5,10 @@
 // Tanpa dependency tambahan dan tanpa key siapa pun.
 
 const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
 const config = require('../config/env');
 const searchService = require('./searchService');
 const { youtubeVideoId } = require('./downloadService');
@@ -60,7 +64,7 @@ const PLAYER_CLIENTS = [
     androidSdkVersion: 32, osName: 'Android', osVersion: '12L', hl: 'en', gl: 'US' } },
 ];
 
-async function playerOnce(videoId, client) {
+async function playerRaw(videoId, client) {
   const res = await ambil('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
     method: 'POST',
     headers: {
@@ -82,8 +86,13 @@ async function playerOnce(videoId, client) {
   try { j = await res.json(); } catch { throw gagal503('Sumber lagu membalas data tidak valid, coba lagi sebentar.'); }
   const status = j?.playabilityStatus?.status;
   if (status && status !== 'OK') {
-    throw gagal503('Lagu ini tidak bisa diputar dari sumbernya (mungkin dibatasi wilayah/usia). Coba judul lain.');
+    throw gagal503('Video ini tidak bisa diputar dari sumbernya (mungkin dibatasi wilayah/usia). Coba judul lain.');
   }
+  return j;
+}
+
+async function playerOnce(videoId, client) {
+  const j = await playerRaw(videoId, client);
   const formats = (j?.streamingData?.adaptiveFormats || [])
     .filter((f) => String(f.mimeType || '').startsWith('audio/') && f.url)
     .filter((f) => !f.contentLength || Number(f.contentLength) <= MAX_BYTES)
@@ -106,6 +115,60 @@ async function playerInfo(videoId) {
   throw lastErr || gagal503('Sumber lagu tidak merespons, coba lagi sebentar.');
 }
 
+// Video MP4 muxed (audio+video dalam satu file, streamingData.formats).
+// Format adaptif video-only tidak dipakai karena tanpa audio. Kualitas
+// yang tersedia dari sumber biasanya 360p dan kadang 720p; 480p muxed
+// jarang ada, jadi dipilih yang terdekat di bawah permintaan, kalau
+// tidak ada yang di bawah dipilih yang terkecil di atasnya. Kualitas
+// asli selalu dilaporkan apa adanya (actualQuality).
+const VIDEO_QUALITIES = [360, 480, 720];
+function pilihFormatVideo(formats, quality) {
+  const kandidat = (formats || [])
+    .filter((f) => f.url && String(f.mimeType || '').startsWith('video/mp4'))
+    .filter((f) => Number(f.height) > 0)
+    .filter((f) => !f.contentLength || Number(f.contentLength) <= MAX_BYTES)
+    .sort((a, b) => Number(a.height) - Number(b.height));
+  if (!kandidat.length) return null;
+  const diBawah = kandidat.filter((f) => Number(f.height) <= quality);
+  return diBawah.length ? diBawah[diBawah.length - 1] : kandidat[0];
+}
+
+async function playerVideoOnce(videoId, client, quality) {
+  const j = await playerRaw(videoId, client);
+  const format = pilihFormatVideo(j?.streamingData?.formats, quality);
+  if (!format) {
+    throw gagal503('Format video MP4 (audio+video) tidak tersedia untuk video ini saat ini, atau ukurannya di atas 25 MB. Coba kualitas lebih rendah/video lain.');
+  }
+  const tersedia = [...new Set((j?.streamingData?.formats || [])
+    .filter((f) => f.url && String(f.mimeType || '').startsWith('video/mp4') && Number(f.height) > 0)
+    .map((f) => Number(f.height)))].sort((a, b) => a - b);
+  return { details: j.videoDetails || {}, format, availableQualities: tersedia };
+}
+
+async function playerVideoInfo(videoId, quality) {
+  let lastErr = null;
+  for (const client of PLAYER_CLIENTS) {
+    try { return await playerVideoOnce(videoId, client, quality); } catch (e) { lastErr = e; }
+  }
+  throw lastErr || gagal503('Sumber video tidak merespons, coba lagi sebentar.');
+}
+
+// Semua kandidat format muxed dari tiap client: URL dari satu client
+// kadang ditolak saat diunduh (range), client lain bisa jalan.
+async function playerVideoCandidates(videoId, quality) {
+  const out = [];
+  const seen = new Set();
+  let lastErr = null;
+  for (const client of PLAYER_CLIENTS) {
+    try {
+      const info = await playerVideoOnce(videoId, client, quality);
+      if (!seen.has(info.format.url)) { seen.add(info.format.url); out.push(info); }
+    } catch (e) { lastErr = e; }
+  }
+  if (!out.length) throw lastErr || gagal503('Sumber video tidak merespons, coba lagi sebentar.');
+  return out;
+}
+
 function sign(videoId, exp) {
   const secret = config.sessionSecret || config.apiKey || 'revinza-play-dev';
   return crypto.createHmac('sha256', secret).update(`${videoId}.${exp}`).digest('hex').slice(0, 32);
@@ -116,6 +179,24 @@ function verifySign(videoId, exp, sig) {
   if (!/^[\w-]{11}$/.test(videoId || '') || !Number.isFinite(expNum)) return false;
   if (expNum < Math.floor(Date.now() / 1000)) return false;
   const expected = sign(videoId, expNum);
+  const a = Buffer.from(String(sig || ''));
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// Tanda tangan stream video mengikat kualitasnya juga, supaya link
+// 360p tidak bisa diubah jadi 720p tanpa minta ulang ke endpoint utama.
+function signVideo(videoId, quality, exp) {
+  const secret = config.sessionSecret || config.apiKey || 'revinza-play-dev';
+  return crypto.createHmac('sha256', secret)
+    .update(`video.${videoId}.${quality}.${exp}`).digest('hex').slice(0, 32);
+}
+function verifySignVideo(videoId, quality, exp, sig) {
+  const expNum = Number(exp);
+  const q = Number(quality);
+  if (!/^[\w-]{11}$/.test(videoId || '') || !VIDEO_QUALITIES.includes(q)) return false;
+  if (!Number.isFinite(expNum) || expNum < Math.floor(Date.now() / 1000)) return false;
+  const expected = signVideo(videoId, q, expNum);
   const a = Buffer.from(String(sig || ''));
   const b = Buffer.from(expected);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
@@ -132,49 +213,101 @@ const CHUNK_BYTES = 512 * 1024;
 const cacheAudio = new Map(); // videoId -> { buffer, mime, title, at }
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
-async function downloadFull(format) {
+async function downloadFull(format, jenis = 'audio', opsi = {}) {
   const totalDiketahui = Number(format.contentLength || 0) || null;
   if (totalDiketahui && totalDiketahui > MAX_BYTES) {
-    throw gagal503('File audionya kegedean (maks 25 MB).');
+    throw gagal503(`File ${jenis}nya kegedean (maks 25 MB).`);
+  }
+  const ditolak = () => gagal503(jenis === 'video'
+    ? 'Video ini ditolak sumbernya saat ini. Coba lagi sebentar atau kualitas lain.'
+    : 'Audio full lagu ini ditolak sumbernya saat ini. Coba lagi sebentar atau pakai preview.');
+  // Baca body bisa putus di tengah (terminated) walau header 206;
+  // ubah jadi 503 jujur, bukan error mentah ke pemakai.
+  async function bacaBuffer(res) {
+    try { return Buffer.from(await res.arrayBuffer()); }
+    catch { throw ditolak(); }
   }
   // Probe cepat: sumber membatasi unduhan hanya ~1 MiB pertama; kalau
   // potongan di offset 1 MiB ditolak, langsung menyerah tanpa mengunduh
   // potongan awal berulang-ulang untuk tiap kandidat.
   if (totalDiketahui && totalDiketahui > 1024 * 1024) {
     const probe = await ambil(format.url, { headers: { Range: 'bytes=1048576-1114111' } }, 30000);
-    if (probe.status !== 206 && probe.status !== 200) {
-      throw gagal503('Audio full lagu ini ditolak sumbernya saat ini. Coba lagi sebentar atau pakai preview.');
-    }
+    if (probe.status !== 206 && probe.status !== 200) throw ditolak();
     await probe.arrayBuffer().catch(() => null);
+  }
+  // Format muxed video: unduhan Range putus setelah ~512 KiB dari
+  // sumbernya, tapi GET tanpa Range mengalir utuh. Jadi video dicoba
+  // GET penuh dulu (dengan cap 25 MB saat membaca), audio tetap
+  // chunked karena sumber audio menolak GET tanpa Range.
+  if (jenis === 'video' && !opsi.skipFullGet) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await ambil(format.url, {}, 120000);
+      if (res.ok && res.body) {
+        const declared = Number(res.headers.get('content-length') || 0);
+        if (declared > MAX_BYTES) throw gagal503('File videonya kegedean (maks 25 MB).');
+        const reader = res.body.getReader();
+        const parts = [];
+        let received = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          received += value.length;
+          if (received > MAX_BYTES) {
+            await reader.cancel().catch(() => null);
+            throw gagal503('File videonya kegedean (maks 25 MB).');
+          }
+          parts.push(Buffer.from(value));
+        }
+        const buffer = Buffer.concat(parts);
+        if (buffer.length && (!declared || buffer.length === declared)) return buffer;
+        if (buffer.length && declared && buffer.length !== declared) throw ditolak();
+      }
+    } catch (e) {
+      if (e.statusCode === 503 && /kegedean/.test(e.message)) throw e;
+      console.error(`[playVideo] GET penuh percobaan ${attempt + 1} gagal:`, e.message);
+      // Koneksi sumber kadang putus di tengah; coba lagi, terakhir
+      // jatuh ke jalur chunked di bawah sebagai cadangan.
+    }
+    }
   }
   const potongan = [];
   let total = totalDiketahui;
   let offset = 0;
   while (total === null || offset < total) {
     const akhir = total === null ? offset + CHUNK_BYTES - 1 : Math.min(offset + CHUNK_BYTES - 1, total - 1);
-    const upstream = await ambil(format.url, { headers: { Range: `bytes=${offset}-${akhir}` } }, 60000);
-    if (upstream.status === 200 && offset === 0) {
-      // Sumber tidak mendukung Range tapi mengirim utuh.
-      const buf = Buffer.from(await upstream.arrayBuffer());
-      if (!buf.length || buf.length > MAX_BYTES) throw gagal503('Stream audio full tidak tersedia untuk lagu ini saat ini.');
-      return buf;
+    let buf = null;
+    let rangeTotal = null;
+    // Satu kali retry per chunk: koneksi sumber kadang putus sesaat.
+    for (let attempt = 0; attempt < 2 && !buf; attempt++) {
+      const upstream = await ambil(format.url, { headers: { Range: `bytes=${offset}-${akhir}` } }, 60000);
+      if (upstream.status === 200 && offset === 0) {
+        // Sumber tidak mendukung Range tapi mengirim utuh.
+        const utuh = await bacaBuffer(upstream);
+        if (!utuh.length || utuh.length > MAX_BYTES) throw gagal503(`Stream ${jenis} full tidak tersedia untuk video ini saat ini.`);
+        return utuh;
+      }
+      if (upstream.status !== 206) {
+        if (attempt === 0) continue;
+        throw ditolak();
+      }
+      const cocok = String(upstream.headers.get('content-range') || '')
+        .match(/bytes (\d+)-(\d+)\/(\d+)/);
+      if (cocok) rangeTotal = Number(cocok[3]);
+      try { buf = Buffer.from(await upstream.arrayBuffer()); }
+      catch { if (attempt === 1) throw ditolak(); }
+      if (buf && !buf.length) buf = null;
     }
-    if (upstream.status !== 206) {
-      throw gagal503('Audio full lagu ini ditolak sumbernya saat ini. Coba lagi sebentar atau pakai preview.');
-    }
-    const range = String(upstream.headers.get('content-range') || '');
-    const cocok = range.match(/bytes (\d+)-(\d+)\/(\d+)/);
-    if (cocok) total = Number(cocok[3]);
-    const buf = Buffer.from(await upstream.arrayBuffer());
-    if (!buf.length) throw gagal503('Stream audio kosong dari sumbernya.');
+    if (!buf) throw gagal503(`Stream ${jenis} kosong dari sumbernya.`);
+    if (rangeTotal) total = rangeTotal;
     potongan.push(buf);
     offset += buf.length;
-    if (offset > MAX_BYTES) throw gagal503('File audionya kegedean (maks 25 MB).');
+    if (offset > MAX_BYTES) throw gagal503(`File ${jenis}nya kegedean (maks 25 MB).`);
     if (total === null && buf.length < CHUNK_BYTES) break;
   }
   const buffer = Buffer.concat(potongan);
   if (total !== null && buffer.length !== total) {
-    throw gagal503('Audio full tidak terunduh utuh dari sumbernya. Coba lagi sebentar.');
+    throw gagal503(`${jenis === 'video' ? 'Video' : 'Audio full'} tidak terunduh utuh dari sumbernya. Coba lagi sebentar.`);
   }
   return buffer;
 }
@@ -262,13 +395,8 @@ async function finish(req, raw, found, videoId, info) {
 // Stream proxy: sajikan buffer yang sudah terverifikasi utuh, dengan
 // Content-Length, Accept-Ranges, Range, dan HEAD yang benar supaya
 // Baileys/browser tidak gagal fetch stream.
-async function streamAudio(videoId, req, res) {
-  const cached = cacheAudio.get(videoId);
-  const entry = cached && Date.now() - cached.at < CACHE_TTL_MS
-    ? cached
-    : await audioUtuh(videoId, await playerInfo(videoId));
+function serveBuffer(entry, ext, req, res) {
   const { buffer, mime, title } = entry;
-  const ext = mime.includes('webm') ? 'webm' : mime.includes('mpeg') ? 'mp3' : 'm4a';
   const safeTitle = String(title || 'lagu').replace(/[^\w\- ]+/g, '').trim().slice(0, 80) || 'lagu';
   res.set({
     'Content-Type': mime,
@@ -294,4 +422,335 @@ async function streamAudio(videoId, req, res) {
   return req.method === 'HEAD' ? res.end() : res.end(buffer);
 }
 
-module.exports = { playLagu, streamAudio, verifySign, parseDuration, MAX_DURATION_SECONDS, MAX_BYTES };
+async function streamAudio(videoId, req, res) {
+  const cached = cacheAudio.get(videoId);
+  const entry = cached && Date.now() - cached.at < CACHE_TTL_MS
+    ? cached
+    : await audioUtuh(videoId, await playerInfo(videoId));
+  const ext = entry.mime.includes('webm') ? 'webm' : entry.mime.includes('mpeg') ? 'mp3' : 'm4a';
+  return serveBuffer(entry, ext, req, res);
+}
+
+// Cadangan bila format muxed ditolak sumbernya: stream adaptif
+// video-only (mp4) + audio-only diunduh chunked (jalur ini terbukti
+// jalan seperti audio), lalu digabung jadi MP4 pakai ffmpeg server
+// bila tersedia. Tanpa ffmpeg, error muxed asli yang dibalas jujur.
+function pilihFormatAdaptif(j, quality) {
+  const adaptive = j?.streamingData?.adaptiveFormats || [];
+  const videos = adaptive
+    .filter((f) => f.url && String(f.mimeType || '').startsWith('video/mp4'))
+    .filter((f) => Number(f.height) > 0 && Number(f.height) <= quality)
+    .filter((f) => !f.contentLength || Number(f.contentLength) <= MAX_BYTES - 4 * 1024 * 1024)
+    .sort((a, b) => {
+      const avc = (f) => (String(f.mimeType).includes('avc1') ? 1 : 0);
+      if (Number(b.height) !== Number(a.height)) return Number(b.height) - Number(a.height);
+      return avc(b) - avc(a);
+    });
+  // Utamakan avc1 (kompatibel WhatsApp) pada tinggi tertinggi yang muat.
+  const video = videos.find((f) => String(f.mimeType).includes('avc1')) || videos[0] || null;
+  const audios = adaptive
+    .filter((f) => f.url && String(f.mimeType || '').startsWith('audio/'))
+    .filter((f) => !f.contentLength || Number(f.contentLength) <= MAX_BYTES)
+    .sort((a, b) => {
+      const mp4 = (f) => (String(f.mimeType).includes('mp4') ? 1 : 0);
+      if (mp4(b) !== mp4(a)) return mp4(b) - mp4(a);
+      return Math.min(Number(b.bitrate || 0), 192000) - Math.min(Number(a.bitrate || 0), 192000);
+    });
+  if (!video || !audios.length) return null;
+  const tersedia = [...new Set(adaptive
+    .filter((f) => f.url && String(f.mimeType || '').startsWith('video/mp4') && Number(f.height) > 0)
+    .map((f) => Number(f.height)))].sort((a, b) => a - b);
+  return { details: j.videoDetails || {}, video, audio: audios[0], availableQualities: tersedia };
+}
+
+async function playerAdaptiveCandidates(videoId, quality) {
+  const out = [];
+  let lastErr = null;
+  for (const client of PLAYER_CLIENTS) {
+    try {
+      const j = await playerRaw(videoId, client);
+      const picked = pilihFormatAdaptif(j, quality);
+      if (picked) out.push(picked);
+    } catch (e) { lastErr = e; }
+  }
+  if (!out.length) {
+    throw lastErr || gagal503('Format video tidak tersedia untuk video ini saat ini.');
+  }
+  return out;
+}
+
+function muxFfmpeg(videoBuffer, audioBuffer) {
+  return new Promise((resolve, reject) => {
+    let dir;
+    try { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'revinza-yt-')); }
+    catch { return reject(gagal503('Server tidak bisa membuat file sementara untuk menggabung video.')); }
+    const vFile = path.join(dir, 'video.mp4');
+    const aFile = path.join(dir, 'audio.m4a');
+    const outFile = path.join(dir, 'out.mp4');
+    const cleanup = () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* abaikan */ } };
+    try {
+      fs.writeFileSync(vFile, videoBuffer);
+      fs.writeFileSync(aFile, audioBuffer);
+    } catch {
+      cleanup();
+      return reject(gagal503('Server tidak bisa menulis file sementara untuk menggabung video.'));
+    }
+    let proc;
+    try {
+      proc = spawn(config.ffmpegPath || 'ffmpeg', [
+        '-hide_banner', '-loglevel', 'error', '-y',
+        '-i', vFile, '-i', aFile,
+        '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy',
+        '-movflags', '+faststart', '-shortest', outFile,
+      ], { stdio: ['ignore', 'ignore', 'pipe'] });
+    } catch {
+      cleanup();
+      return reject(gagal503('ffmpeg tidak tersedia di server ini untuk menggabung video.'));
+    }
+    let errText = '';
+    const timer = setTimeout(() => proc.kill('SIGKILL'), 90000);
+    proc.on('error', (e) => {
+      clearTimeout(timer); cleanup();
+      reject(gagal503(e.code === 'ENOENT'
+        ? 'ffmpeg tidak tersedia di server ini untuk menggabung video.'
+        : `Gagal menggabung video: ${e.message}`));
+    });
+    proc.stderr.on('data', (c) => { errText = (errText + c.toString()).slice(-2000); });
+    proc.on('close', (code) => {
+      clearTimeout(timer);
+      if (code !== 0) {
+        cleanup();
+        return reject(gagal503(`Gagal menggabung video${errText ? `: ${errText.split('\n').filter(Boolean).pop()}` : ''}.`));
+      }
+      let out;
+      try { out = fs.readFileSync(outFile); } catch { out = null; }
+      cleanup();
+      if (!out || !out.length) return reject(gagal503('Hasil gabungan video kosong.'));
+      if (out.length > MAX_BYTES) return reject(gagal503('File videonya kegedean (maks 25 MB).'));
+      return resolve(out);
+    });
+    return undefined;
+  });
+}
+
+/* ---------------- Video MP4 (ytdownload) ---------------- */
+const cacheVideo = new Map(); // `${videoId}:${height}` -> entry
+
+async function videoUtuh(videoId, info, requestedQuality) {
+  const height = Number(info.format.height) || 0;
+  const key = `${videoId}:${requestedQuality || height}`;
+  const cached = cacheVideo.get(key);
+  if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached;
+  const buffer = await downloadFull(info.format, 'video');
+  const entry = {
+    buffer,
+    mime: String(info.format.mimeType || 'video/mp4').split(';')[0],
+    title: info.details.title || 'video',
+    height,
+    at: Date.now(),
+  };
+  cacheVideo.set(key, entry);
+  while (cacheVideo.size > 3) cacheVideo.delete(cacheVideo.keys().next().value);
+  return entry;
+}
+
+async function videoUtuhCandidates(videoId, quality) {
+  let lastErr = null;
+  try {
+    for (const info of await playerVideoCandidates(videoId, quality)) {
+      try { return await videoUtuh(videoId, info, quality); }
+      catch (e) { lastErr = e; }
+    }
+  } catch (e) { lastErr = e; }
+  // Cadangan adaptif + mux ffmpeg, sama seperti endpoint utama.
+  for (const picked of await playerAdaptiveCandidates(videoId, quality)) {
+    try {
+      const videoBuffer = await downloadFull(picked.video, 'video', { skipFullGet: true });
+      const audioBuffer = await downloadFull(picked.audio, 'audio');
+      const buffer = await muxFfmpeg(videoBuffer, audioBuffer);
+      const entry = {
+        buffer, mime: 'video/mp4', title: picked.details.title || 'video',
+        height: Number(picked.video.height) || 0, at: Date.now(),
+      };
+      cacheVideo.set(`${videoId}:${quality}`, entry);
+      return entry;
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || gagal503('Video tidak bisa diambil saat ini. Coba lagi sebentar.');
+}
+
+// GET /download/ytdownload?url=<link youtube>&quality=360|480|720
+// (q=judul juga diterima: kandidat pertama yang bisa diambil).
+// Sama seperti audio: file diverifikasi terunduh utuh dulu (maks
+// 15 menit / 25 MB) baru link stream bertanda tangan diberikan.
+async function playVideo(req, input, qualityInput) {
+  const quality = Number.parseInt(qualityInput, 10);
+  if (!VIDEO_QUALITIES.includes(quality)) {
+    const e = new Error('isi parameter quality: 360, 480, atau 720. Contoh: ?url=https://youtu.be/dQw4w9WgXcQ&quality=360');
+    e.statusCode = 400;
+    throw e;
+  }
+  const raw = String(input || '').trim();
+  if (!raw) {
+    const e = new Error('isi parameter url, contoh: ?url=https://youtu.be/dQw4w9WgXcQ&quality=360');
+    e.statusCode = 400;
+    throw e;
+  }
+  if (/^https?:\/\//i.test(raw)) {
+    let videoId = null;
+    try { videoId = youtubeVideoId(new URL(raw)); } catch { videoId = null; }
+    if (!videoId) {
+      const e = new Error('Link bukan video YouTube yang valid. Contoh: ?url=https://youtu.be/dQw4w9WgXcQ&quality=360');
+      e.statusCode = 400;
+      throw e;
+    }
+    return finishVideo(req, raw, null, videoId, quality, await playerVideoCandidates(videoId, quality));
+  }
+  const hasil = await searchService.youtubeSearch(raw, 8);
+  const kandidat = hasil.results.filter((r) => {
+    const d = parseDuration(r.duration);
+    return d === null || (d >= 1 && d <= MAX_DURATION_SECONDS);
+  });
+  let lastErr = null;
+  for (const c of (kandidat.length ? kandidat : hasil.results).slice(0, 3)) {
+    try {
+      const info = await playerVideoCandidates(c.id, quality);
+      return await finishVideo(req, raw, c, c.id, quality, info);
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || gagal503('Video tidak ditemukan.');
+}
+
+async function finishVideo(req, raw, found, videoId, quality, infoOrList) {
+  const candidates = Array.isArray(infoOrList) ? infoOrList : [infoOrList];
+  let lastErr = null;
+  const muxedHeight = Math.max(0, ...candidates.map((c) => Number(c.format.height) || 0));
+  // Muxed umumnya cuma 360p. Kalau yang diminta lebih tinggi, jalur
+  // adaptif + mux ffmpeg didahulukan supaya kualitasnya nyata;
+  // muxed tetap jadi cadangan. Kalau muxed sudah sesuai, muxed dulu.
+  if (muxedHeight < quality) {
+    try {
+      return await finishVideoAdaptif(req, raw, found, videoId, quality);
+    } catch (e) {
+      if (/kepanjangan/.test(e.message)) throw e;
+      console.error('[playVideo] adaptif gagal, coba muxed:', e.message);
+    }
+  }
+  for (const info of candidates) {
+    try { return await finishVideoOnce(req, raw, found, videoId, quality, info); }
+    catch (e) {
+      lastErr = e;
+      if (/kepanjangan/.test(e.message)) throw e;
+    }
+  }
+  if (muxedHeight >= quality) {
+    try {
+      return await finishVideoAdaptif(req, raw, found, videoId, quality);
+    } catch (e) {
+      if (/kepanjangan/.test(e.message)) throw e;
+      console.error('[playVideo] cadangan adaptif gagal:', e.message);
+    }
+  }
+  throw lastErr || gagal503('Video tidak bisa diambil saat ini. Coba lagi sebentar.');
+}
+
+async function finishVideoAdaptif(req, raw, found, videoId, quality) {
+  let lastErr = null;
+  for (const picked of await playerAdaptiveCandidates(videoId, quality)) {
+    try {
+      const durationSeconds = Number(picked.details.lengthSeconds)
+        || parseDuration(found?.duration) || null;
+      if (durationSeconds && durationSeconds > MAX_DURATION_SECONDS) {
+        throw gagal503('Videonya kepanjangan (maks 15 menit). Coba video yang lebih pendek.');
+      }
+      const videoBuffer = await downloadFull(picked.video, 'video', { skipFullGet: true });
+      const audioBuffer = await downloadFull(picked.audio, 'audio');
+      const buffer = await muxFfmpeg(videoBuffer, audioBuffer);
+      const entry = {
+        buffer, mime: 'video/mp4',
+        title: picked.details.title || 'video',
+        height: Number(picked.video.height) || 0,
+        at: Date.now(),
+      };
+      cacheVideo.set(`${videoId}:${quality}`, entry);
+      while (cacheVideo.size > 3) cacheVideo.delete(cacheVideo.keys().next().value);
+      const info = {
+        details: picked.details,
+        format: picked.video,
+        availableQualities: picked.availableQualities,
+      };
+      return buildVideoResult(req, raw, found, videoId, quality, info, entry, 'adaptive-ffmpeg-mux');
+    } catch (e) {
+      lastErr = e;
+      if (/kepanjangan/.test(e.message)) throw e;
+    }
+  }
+  throw lastErr || gagal503('Video tidak bisa diambil saat ini. Coba lagi sebentar.');
+}
+
+async function finishVideoOnce(req, raw, found, videoId, quality, info) {
+  const { details } = info;
+  const durationSeconds = Number(details.lengthSeconds) || parseDuration(found?.duration) || null;
+  if (durationSeconds && durationSeconds > MAX_DURATION_SECONDS) {
+    throw gagal503('Videonya kepanjangan (maks 15 menit). Coba video yang lebih pendek.');
+  }
+  const entry = await videoUtuh(videoId, info, quality);
+  return buildVideoResult(req, raw, found, videoId, quality, info, entry, 'muxed');
+}
+
+function buildVideoResult(req, raw, found, videoId, quality, info, entry, method) {
+  const { details, format } = info;
+  const durationSeconds = Number(details.lengthSeconds) || parseDuration(found?.duration) || null;
+  const actualQuality = Number(format.height) || null;
+  const exp = Math.floor(Date.now() / 1000) + SIGN_TTL_SECONDS;
+  const videoUrl = `${baseUrl(req)}/api/download/ytdownload/video?id=${videoId}&quality=${quality}&exp=${exp}&sig=${signVideo(videoId, quality, exp)}`;
+  const methodNote = method === 'adaptive-ffmpeg-mux'
+    ? 'Format muxed ditolak sumbernya, jadi video+audio adaptif digabung di server (ffmpeg). '
+    : '';
+  return {
+    title: details.title || found?.title || raw,
+    channel: details.author || found?.channel || null,
+    author: details.author || found?.channel || null,
+    durationSeconds,
+    duration: found?.duration || null,
+    thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    cover: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    url: `https://www.youtube.com/watch?v=${videoId}`,
+    // Video MP4 utuh lewat proxy Revinza (bertanda tangan, berlaku 2 jam).
+    video: videoUrl,
+    videoUrl,
+    download: videoUrl,
+    format: 'mp4',
+    method,
+    mimeType: entry.mime,
+    quality: actualQuality ? `${actualQuality}p` : null,
+    requestedQuality: `${quality}p`,
+    actualQuality: actualQuality ? `${actualQuality}p` : null,
+    availableQualities: (info.availableQualities || []).map((h) => `${h}p`),
+    width: Number(format.width) || null,
+    height: actualQuality,
+    bitrate: format.bitrate || null,
+    sizeBytes: entry.buffer.length,
+    full: true,
+    note: methodNote + (actualQuality && actualQuality !== quality
+      ? `Kualitas ${quality}p tidak tersedia/muat dari sumber untuk video ini, diberikan ${actualQuality}p apa adanya. Link video berlaku 2 jam, maks 15 menit / 25 MB.`
+      : 'Video MP4 utuh (audio+video). Link video berlaku 2 jam, maks 15 menit / 25 MB.'),
+  };
+}
+
+async function streamVideo(videoId, quality, req, res) {
+  const q = Number(quality);
+  // Cache dicari per tinggi asli; kalau belum ada, ambil ulang dari sumber.
+  const cached = cacheVideo.get(`${videoId}:${q}`);
+  const entry = cached && Date.now() - cached.at < CACHE_TTL_MS
+    ? cached
+    : await videoUtuhCandidates(videoId, q);
+  return serveBuffer(entry, 'mp4', req, res);
+}
+
+module.exports = {
+  playLagu, streamAudio, verifySign,
+  playVideo, streamVideo, verifySignVideo, VIDEO_QUALITIES,
+  parseDuration, MAX_DURATION_SECONDS, MAX_BYTES,
+  _playerVideoCandidates: playerVideoCandidates,
+};

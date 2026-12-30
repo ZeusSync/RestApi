@@ -19,9 +19,12 @@ router.get(['/', '/docs'], (req, res) => res.sendFile(page));
 // dan /harga, jadi route halaman tidak boleh bergantung pada auth.js saja
 // (versi auth.js lama di server belum punya route ini -> JSON 404).
 router.get(
-  ['/dashboard', '/harga', '/profile', '/owner', '/login', '/app'],
+  ['/dashboard', '/harga', '/beli', '/profile', '/owner', '/login', '/app',
+    '/installpanel', '/subdomain', '/panelfree'],
   (req, res) => res.sendFile(appPage)
 );
+// /riwayat dan /system sengaja tidak di sini: keduanya bisa membalas
+// JSON (Accept: application/json), ditangani routes/auth.js.
 
 // Katalog endpoint publik untuk frontend docs (statistik + daftar).
 // Bentuk respons sengaja ganda: data/result sama isinya, tiap endpoint

@@ -6,12 +6,20 @@ const media = require('../controllers/mediaController').legacy;
 const extra = require('../controllers/extraController').legacy;
 const { requireApiKeyLegacy } = require('../middleware/apiKey');
 const { legacyLimiter } = require('../middleware/rateLimit');
+const parityRouter = require('./parity');
 
 // Endpoint versi 1, dipertahankan apa adanya.
 const router = express.Router();
 
 // Stream audio bertanda tangan: tanpa API key/kuota, tanda tangan HMAC yang menjaga.
 router.get('/download/lagu/audio', media.playAudio);
+
+// Parity: alias + endpoint baru (download/search/tools/canvas/stalker/ai).
+// Auth+kuota+limiter dipasang per route di dalam router parity, jadi
+// dipasang sebelum auth global di bawah supaya kuota tidak dobel.
+// Route lama di bawah tetap ada; yang sama persis dijawab handler yang
+// sama lewat parity, spotify/roblox dapat perilaku barunya dari sana.
+router.use(parityRouter);
 
 router.use(requireApiKeyLegacy, legacyLimiter);
 

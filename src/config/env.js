@@ -8,6 +8,15 @@ function toInt(value, fallback) {
   const n = Number.parseInt(value, 10);
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
+function toIntAllowZero(value, fallback) {
+  const n = Number.parseInt(value, 10);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+function dataPath(envValue, fallbackName) {
+  return path.isAbsolute(envValue || '')
+    ? envValue
+    : path.join(rootDir, envValue || fallbackName);
+}
 
 const config = {
   rootDir,
@@ -50,7 +59,59 @@ const config = {
   aiApiKey: process.env.REVINZA_AI_KEY || process.env.POLLINATIONS_API_KEY || '',
   paymentProvider: process.env.PAYMENT_PROVIDER || '',
   paymentApiKey: process.env.PAYMENT_API_KEY || '',
+  // Alias provider QRIS yang dipakai sebagian panel API Indonesia.
+  // Terisi saja TIDAK mengaktifkan pembayaran otomatis: integrasi +
+  // webhook provider asli harus dipasang & diverifikasi dulu, order
+  // tetap pending_manual sampai itu ada (tidak pura-pura otomatis).
+  meldapayApiKey: process.env.MELDAPAY_APIKEY || process.env.MELDAPAY_API_KEY || '',
   paymentInstructions: process.env.PAYMENT_INSTRUCTIONS || '',
+  // Data fitur dashboard (subdomain, install panel, panel free/token).
+  featuresFile: dataPath(process.env.FEATURES_FILE, 'data/features.json'),
+  // Subdomain gratis via Cloudflare API asli. Butuh token + zone
+  // (CF_ZONE_ID dan/atau CF_ZONE_NAME, mis. revinzabotz.eu.cc).
+  cfApiToken: process.env.CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN || '',
+  cfZoneId: process.env.CF_ZONE_ID || process.env.CLOUDFLARE_ZONE_ID || '',
+  cfZoneName: (process.env.CF_ZONE_NAME || process.env.SUBDOMAIN_ZONE || '').toLowerCase(),
+  subdomainMaxPerUser: toInt(process.env.SUBDOMAIN_MAX_PER_USER, 5),
+  // Panel free (Pterodactyl). PTLA = Application API key, PTLC = Client
+  // API key. Tanpa PANEL_URL+PTLA+PTLC fitur server 503 jujur; token
+  // ledger/referral/ad tetap jalan lokal.
+  panelUrl: (process.env.PANEL_URL || process.env.PTERODACTYL_URL || '').replace(/\/+$/, ''),
+  panelPtla: process.env.PANEL_PTLA || process.env.PTERODACTYL_PTLA || '',
+  panelPtLc: process.env.PANEL_PTLC || process.env.PTERODACTYL_PTLC || '',
+  panelEggId: toInt(process.env.PANEL_EGG_ID, 0),
+  panelNestId: toInt(process.env.PANEL_NEST_ID, 0),
+  panelLocationId: toInt(process.env.PANEL_LOCATION_ID, 0),
+  panelDockerImage: process.env.PANEL_DOCKER_IMAGE || '',
+  panelStartup: process.env.PANEL_STARTUP || '',
+  panelMemoryMb: toInt(process.env.PANEL_MEMORY_MB, 1024),
+  panelDiskMb: toInt(process.env.PANEL_DISK_MB, 5120),
+  panelCpuPercent: toInt(process.env.PANEL_CPU_PERCENT, 100),
+  panelfreeCreateCost: toInt(process.env.PANELFREE_CREATE_COST, 50),
+  panelfreeExtendCostPerDay: toInt(process.env.PANELFREE_EXTEND_COST_PER_DAY, 2),
+  panelfreeAdReward: toInt(process.env.PANELFREE_AD_REWARD, 5),
+  panelfreeAdWaitSeconds: toIntAllowZero(process.env.PANELFREE_AD_WAIT_SECONDS, 15),
+  panelfreeAdDailyCap: toInt(process.env.PANELFREE_AD_DAILY_CAP, 20),
+  panelfreeReferralReward: toInt(process.env.PANELFREE_REFERRAL_REWARD, 20),
+  // Install panel: 1 = terima permintaan instalasi (dikerjakan owner,
+  // password VPS tidak pernah diminta/disimpan di web ini).
+  installPanelEnabled: process.env.INSTALLPANEL_ENABLED === '1'
+    || process.env.INSTALLPANEL_ENABLED === 'true',
+  // Parity endpoint (semua opsional, kosong = jalur publik tanpa key /
+  // 503 jujur untuk yang memang butuh provider):
+  // - Spotify search resmi butuh kredensial app milik sendiri.
+  spotifyClientId: process.env.SPOTIFY_CLIENT_ID || '',
+  spotifyClientSecret: process.env.SPOTIFY_CLIENT_SECRET || '',
+  // - RemoveBG asli butuh key remove.bg milik sendiri.
+  removeBgApiKey: process.env.REMOVE_BG_API_KEY || process.env.REMOVEBG_API_KEY || '',
+  removeBgApiUrl: process.env.REMOVE_BG_API_URL || '',
+  // - HD lokal memakai ffmpeg di server bila ada (bukan AI upscale).
+  ffmpegPath: process.env.FFMPEG_PATH || 'ffmpeg',
+  // - Validator nickname FF/ML: URL template milik sendiri dengan
+  //   placeholder {id} dan {zone}/{region}; kosong = coba sumber publik,
+  //   gagal = field null + catatan jujur (tidak mengarang nickname).
+  ffValidatorUrl: process.env.FF_VALIDATOR_URL || '',
+  mlValidatorUrl: process.env.ML_VALIDATOR_URL || '',
   creator: 'Revinza',
 };
 

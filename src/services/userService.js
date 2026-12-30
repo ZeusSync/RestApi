@@ -11,6 +11,9 @@ const config = require('../config/env');
  * hash SHA-256 — key asli hanya ditampilkan sekali saat dibuat.
  * Kuota reset tiap hari jam 00:00 WIB; request gagal (>=400) tidak
  * mengurangi kuota (di-refund middleware).
+ * db.daily = pencatatan request per hari (WIB) untuk grafik owner,
+ * mulai dicatat sejak fitur ini dipasang (hari lama tidak dikarang).
+ * db.audit = aktivitas owner terakhir (plan/limit/order paid).
  */
 const PLANS = {
   free: { label: 'Free', dailyQuota: 250, maxKeys: 1, price: 0 },
@@ -18,10 +21,18 @@ const PLANS = {
   vip: { label: 'VIP', dailyQuota: 10000, maxKeys: 10, price: 20000 },
 };
 
-let db = { users: [], pending: {} };
+let db = { users: [], pending: {}, daily: {}, dailySince: null, audit: [] };
 try {
   const parsed = JSON.parse(fs.readFileSync(config.usersFile, 'utf8'));
-  if (parsed && Array.isArray(parsed.users)) db = { users: parsed.users, pending: parsed.pending || {} };
+  if (parsed && Array.isArray(parsed.users)) {
+    db = {
+      users: parsed.users,
+      pending: parsed.pending || {},
+      daily: (parsed.daily && typeof parsed.daily === 'object') ? parsed.daily : {},
+      dailySince: parsed.dailySince || null,
+      audit: Array.isArray(parsed.audit) ? parsed.audit : [],
+    };
+  }
 } catch (err) {
   if (err.code !== 'ENOENT' && !(err instanceof SyntaxError)) throw err;
   if (err instanceof SyntaxError) {
@@ -45,7 +56,30 @@ function persist() {
 
 const hashKey = (key) => crypto.createHash('sha256').update(String(key)).digest('hex');
 const todayWIB = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+const wibDateOf = (date) => (date
+  ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date(date))
+  : null);
 const isOwner = (user) => !!user && config.ownerEmails.includes(String(user.email).toLowerCase());
+
+// Reset kuota berikutnya: tengah malam WIB (UTC+7, tanpa DST).
+function nextResetWIB(from = new Date()) {
+  const shifted = new Date(from.getTime() + 7 * 3600 * 1000);
+  const nextUtcMidnight = Date.UTC(
+    shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + 1);
+  return new Date(nextUtcMidnight - 7 * 3600 * 1000);
+}
+
+function logAudit(action, detail, actor) {
+  db.audit.unshift({
+    id: crypto.randomUUID(),
+    action: String(action || ''),
+    detail: String(detail || ''),
+    actor: actor ? String(actor).toLowerCase() : null,
+    at: new Date().toISOString(),
+  });
+  db.audit = db.audit.slice(0, 100);
+  persist();
+}
 
 // Record user lama / hasil versi server lain bisa beda bentuk (usage,
 // hits, apiKeys belum ada). Lengkapi di tempat supaya jalur kuota tidak
@@ -59,6 +93,11 @@ function normalizeUser(user) {
   if (!user.hits || typeof user.hits !== 'object' || Array.isArray(user.hits)) user.hits = {};
   if (typeof user.bonusLimit !== 'number') user.bonusLimit = Number(user.bonusLimit) || 0;
   if (!PLANS[user.plan]) user.plan = 'free';
+  if (typeof user.customName !== 'string') user.customName = '';
+  if (typeof user.customPicture !== 'string') user.customPicture = '';
+  if (typeof user.googlePicture !== 'string') user.googlePicture = user.customPicture ? '' : (user.picture || '');
+  if (typeof user.googleName !== 'string') user.googleName = '';
+  if (typeof user.loginCount !== 'number') user.loginCount = Number(user.loginCount) || 0;
   return user;
 }
 db.users.forEach(normalizeUser);
@@ -117,7 +156,11 @@ function upsertGoogleUser(profile) {
       id: profile.id,
       email,
       name: profile.name || email.split('@')[0],
+      customName: '',
+      googleName: profile.name || '',
       picture: profile.picture || '',
+      customPicture: '',
+      googlePicture: profile.picture || '',
       plan: 'free',
       planExpiresAt: null,
       bonusLimit: 0,
@@ -126,6 +169,8 @@ function upsertGoogleUser(profile) {
       hits: {},
       createdAt: now,
       lastLoginAt: now,
+      lastActiveAt: now,
+      loginCount: 1,
     };
     const grant = db.pending[email];
     if (grant) {
@@ -138,8 +183,15 @@ function upsertGoogleUser(profile) {
   } else {
     normalizeUser(user);
     user.id = profile.id || user.id;
-    if (profile.picture && !user.customPicture) user.picture = profile.picture;
+    // Nama/foto custom pilihan user TIDAK ditimpa login Google lagi;
+    // data Google disimpan terpisah supaya bisa balik kapan saja.
+    if (profile.name) user.googleName = profile.name;
+    if (profile.picture) user.googlePicture = profile.picture;
+    user.name = user.customName || user.googleName || user.name || email.split('@')[0];
+    user.picture = user.customPicture || user.googlePicture || '';
     user.lastLoginAt = now;
+    user.lastActiveAt = now;
+    user.loginCount = (user.loginCount || 0) + 1;
     if (!user.apiKeys.length) createdKey = makeKey(user).key;
   }
   persist();
@@ -166,16 +218,27 @@ function consumeQuota(user, endpoint) {
   if (q.left <= 0) return null;
   user.usage.count += 1;
   user.usage.total = (user.usage.total || 0) + 1;
+  user.lastActiveAt = new Date().toISOString();
   if (endpoint) user.hits[endpoint] = (user.hits[endpoint] || 0) + 1;
+  const today = todayWIB();
+  if (!db.dailySince) db.dailySince = today;
+  db.daily[today] = (db.daily[today] || 0) + 1;
+  // Pangkas catatan harian lama (>90 hari) supaya file tidak membengkak.
+  const keys = Object.keys(db.daily);
+  if (keys.length > 120) {
+    keys.sort().slice(0, keys.length - 90).forEach((k) => delete db.daily[k]);
+  }
   persist();
   return quotaOf(user);
 }
 
 function refundQuota(user, endpoint) {
   normalizeUser(user);
-  if (user.usage.date === todayWIB() && user.usage.count > 0) user.usage.count -= 1;
+  const consumeDate = user.usage.date;
+  if (consumeDate === todayWIB() && user.usage.count > 0) user.usage.count -= 1;
   if ((user.usage.total || 0) > 0) user.usage.total -= 1;
   if (endpoint && user.hits[endpoint] > 0) user.hits[endpoint] -= 1;
+  if (consumeDate && db.daily[consumeDate] > 0) db.daily[consumeDate] -= 1;
   persist();
 }
 
@@ -198,27 +261,93 @@ function revokeKey(user, keyId) {
   return true;
 }
 
-function publicUser(user) {
+/**
+ * Ubah profil sendiri: nama custom, foto custom (data URI gambar kecil
+ * hasil crop/resize di browser), atau balik ke foto Google.
+ * Semua perubahan di-persist (dulu PATCH nama tidak tersimpan permanen).
+ */
+function updateProfile(user, input = {}) {
+  normalizeUser(user);
+  if (input.name !== undefined) {
+    const name = String(input.name || '').trim();
+    if (!name) throw new Error('Nama tidak boleh kosong');
+    if (name.length > 60) throw new Error('Nama maksimal 60 karakter');
+    user.customName = name;
+    user.name = name;
+  }
+  if (input.resetPicture) {
+    user.customPicture = '';
+    user.picture = user.googlePicture || '';
+  } else if (input.picture !== undefined) {
+    const pic = String(input.picture || '');
+    // Batas ~70rb karakter data URI (client resize 256x256 JPEG jauh
+    // di bawah ini) supaya users.json tidak membengkak; JSON body
+    // server sendiri dibatasi 100kb.
+    if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(pic) || pic.length > 70000) {
+      throw new Error('Foto harus gambar PNG/JPEG/WebP kecil (hasil crop di halaman profil)');
+    }
+    user.customPicture = pic;
+    user.picture = pic;
+  }
+  persist();
+  return user;
+}
+
+function publicUser(user, sessionInfo) {
+  normalizeUser(user);
   const q = quotaOf(user);
+  const resetAt = nextResetWIB();
+  const expiresMs = user.planExpiresAt ? new Date(user.planExpiresAt).getTime() : null;
   return {
     id: user.id,
     email: user.email,
-    name: user.name,
-    picture: user.picture,
+    name: user.customName || user.name,
+    customName: user.customName || '',
+    googleName: user.googleName || '',
+    picture: user.customPicture || user.picture || user.googlePicture || '',
+    googlePicture: user.googlePicture || '',
+    hasCustomPicture: Boolean(user.customPicture),
     plan: q.plan,
     planLabel: PLANS[q.plan].label,
     planExpiresAt: user.planExpiresAt,
+    planDaysLeft: expiresMs && q.plan !== 'free'
+      ? Math.max(0, Math.ceil((expiresMs - Date.now()) / 86400000))
+      : null,
     isOwner: isOwner(user),
-    quota: { limit: q.limit, used: q.used, left: q.left, total: q.total, bonusLimit: user.bonusLimit || 0 },
+    quota: {
+      limit: q.limit, used: q.used, left: q.left, total: q.total,
+      bonusLimit: user.bonusLimit || 0,
+      resetAt: resetAt.toISOString(),
+      secondsToReset: Math.max(0, Math.floor((resetAt.getTime() - Date.now()) / 1000)),
+    },
+    totalRequests: q.total,
     apiKeys: user.apiKeys.map((k) => ({ id: k.id, prefix: k.prefix, createdAt: k.createdAt, lastUsedAt: k.lastUsedAt })),
     maxKeys: PLANS[q.plan].maxKeys,
     hits: user.hits || {},
     createdAt: user.createdAt,
+    memberSince: user.createdAt,
     lastLoginAt: user.lastLoginAt,
+    lastActiveAt: user.lastActiveAt || null,
+    loginCount: user.loginCount || 0,
+    session: sessionInfo || null,
   };
 }
 
-function setPlan(email, plan, months) {
+function applyPlan(email, plan, expires, actor) {
+  const user = getByEmail(email);
+  if (user) {
+    user.plan = plan;
+    user.planExpiresAt = expires;
+  } else {
+    const key = String(email).toLowerCase();
+    db.pending[key] = { ...(db.pending[key] || {}), plan, planExpiresAt: expires };
+  }
+  logAudit('plan', `${String(email).toLowerCase()} -> ${plan}${expires ? ` s.d. ${expires.slice(0, 10)}` : ''}${user ? '' : ' (pending, belum login)'}`, actor);
+  persist();
+  return { email: String(email).toLowerCase(), plan, planExpiresAt: expires, pending: !user };
+}
+
+function setPlan(email, plan, months, actor) {
   if (!PLANS[plan]) throw new Error('Paket tidak dikenal');
   const user = getByEmail(email);
   const m = Math.min(36, Math.max(1, Number.parseInt(months, 10) || 1));
@@ -226,27 +355,56 @@ function setPlan(email, plan, months) {
     ? new Date(user.planExpiresAt) : new Date();
   base.setMonth(base.getMonth() + m);
   const expires = plan === 'free' ? null : base.toISOString();
-  if (user) {
-    user.plan = plan;
-    user.planExpiresAt = expires;
-  } else {
-    db.pending[String(email).toLowerCase()] = { ...(db.pending[String(email).toLowerCase()] || {}), plan, planExpiresAt: expires };
-  }
-  persist();
-  return { email: String(email).toLowerCase(), plan, planExpiresAt: expires, pending: !user };
+  return applyPlan(email, plan, expires, actor);
 }
 
-function addBonus(email, amount) {
-  const n = Math.min(100000, Math.max(1, Number.parseInt(amount, 10) || 0));
-  if (!n) throw new Error('Jumlah limit tidak valid');
+/** Paket durasi hari persis (checkout 7-90 hari), perpanjang dari sisa masa aktif bila paket sama. */
+function setPlanDays(email, plan, days, actor) {
+  if (!PLANS[plan]) throw new Error('Paket tidak dikenal');
   const user = getByEmail(email);
-  if (user) user.bonusLimit = (user.bonusLimit || 0) + n;
-  else {
-    const key = String(email).toLowerCase();
-    db.pending[key] = { ...(db.pending[key] || {}), bonusLimit: (db.pending[key]?.bonusLimit || 0) + n };
+  const d = Math.min(3650, Math.max(1, Number.parseInt(days, 10) || 30));
+  const base = user && user.plan === plan && user.planExpiresAt && new Date(user.planExpiresAt) > new Date()
+    ? new Date(user.planExpiresAt) : new Date();
+  const expires = plan === 'free' ? null : new Date(base.getTime() + d * 86400000).toISOString();
+  return applyPlan(email, plan, expires, actor);
+}
+
+/** amount boleh negatif untuk mengurangi saldo limit (tidak sampai di bawah 0). */
+function addBonus(email, amount, actor) {
+  const raw = Number.parseInt(amount, 10);
+  if (!Number.isFinite(raw) || raw === 0 || Math.abs(raw) > 100000) {
+    throw new Error('Jumlah limit 1-100000 (negatif untuk mengurangi)');
   }
+  const user = getByEmail(email);
+  let bonusLimit;
+  if (user) {
+    normalizeUser(user);
+    user.bonusLimit = Math.max(0, (user.bonusLimit || 0) + raw);
+    bonusLimit = user.bonusLimit;
+  } else {
+    const key = String(email).toLowerCase();
+    db.pending[key] = {
+      ...(db.pending[key] || {}),
+      bonusLimit: Math.max(0, (db.pending[key]?.bonusLimit || 0) + raw),
+    };
+    bonusLimit = db.pending[key].bonusLimit;
+  }
+  logAudit('limit', `${String(email).toLowerCase()} ${raw > 0 ? '+' : ''}${raw} limit (saldo ${bonusLimit})${user ? '' : ' (pending, belum login)'}`, actor);
   persist();
-  return { email: String(email).toLowerCase(), added: n, pending: !user };
+  return { email: String(email).toLowerCase(), added: raw, bonusLimit, pending: !user };
+}
+
+// Grafik 7 hari terakhir (WIB). Hari sebelum pencatatan dimulai =
+// count null (belum tercatat), bukan 0 karangan.
+function daily7() {
+  const out = [];
+  const now = Date.now();
+  for (let i = 6; i >= 0; i -= 1) {
+    const date = wibDateOf(new Date(now - i * 86400000));
+    const recorded = Boolean(db.dailySince) && date >= db.dailySince;
+    out.push({ date, count: recorded ? (db.daily[date] || 0) : null, recorded });
+  }
+  return out;
 }
 
 function stats() {
@@ -254,20 +412,47 @@ function stats() {
   const byPlan = { free: 0, premium: 0, vip: 0 };
   let requestsToday = 0;
   let requestsTotal = 0;
+  let newUsersToday = 0;
+  let loginsToday = 0;
+  let activeToday = 0;
+  let bonusCirculating = 0;
   const endpointHits = {};
   for (const user of db.users) {
     normalizeUser(user);
     byPlan[effectivePlan(user)] += 1;
     if (user.usage.date === today) requestsToday += user.usage.count;
     requestsTotal += user.usage.total || 0;
+    if (wibDateOf(user.createdAt) === today) newUsersToday += 1;
+    if (wibDateOf(user.lastLoginAt) === today) loginsToday += 1;
+    if (wibDateOf(user.lastActiveAt) === today
+        || (user.usage.date === today && user.usage.count > 0)) activeToday += 1;
+    bonusCirculating += user.bonusLimit || 0;
     for (const [ep, n] of Object.entries(user.hits || {})) endpointHits[ep] = (endpointHits[ep] || 0) + n;
   }
+  const pendingList = Object.entries(db.pending).map(([email, grant]) => ({
+    email,
+    plan: grant.plan || 'free',
+    planExpiresAt: grant.planExpiresAt || null,
+    bonusLimit: grant.bonusLimit || 0,
+  }));
+  bonusCirculating += pendingList.reduce((sum, p) => sum + p.bonusLimit, 0);
   return {
     totalUsers: db.users.length,
     byPlan,
+    pendingCount: pendingList.length,
+    pending: pendingList,
+    newUsersToday,
+    loginsToday,
+    activeToday,
     requestsToday,
     requestsTotal,
+    bonusCirculating,
+    daily7: daily7(),
+    dailySince: db.dailySince,
+    audit: db.audit.slice(0, 20),
     topEndpoints: Object.entries(endpointHits).sort((a, b) => b[1] - a[1]).slice(0, 5)
+      .map(([endpoint, hits]) => ({ endpoint, hits })),
+    allEndpoints: Object.entries(endpointHits).sort((a, b) => b[1] - a[1])
       .map(([endpoint, hits]) => ({ endpoint, hits })),
     users: db.users.map((u) => publicUser(u)),
   };
@@ -277,5 +462,6 @@ module.exports = {
   normalizeUser,
   PLANS, upsertGoogleUser, getById, getByEmail, findByApiKey,
   consumeQuota, refundQuota, createKey, revokeKey, publicUser,
-  setPlan, addBonus, stats, isOwner, quotaOf,
+  updateProfile, setPlan, setPlanDays, addBonus, stats, isOwner, quotaOf,
+  logAudit, daily7, todayWIB, nextResetWIB,
 };

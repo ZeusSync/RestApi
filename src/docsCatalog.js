@@ -640,21 +640,6 @@ module.exports = [
     ]
   },
   {
-    "cat": "Search",
-    "method": "GET",
-    "path": "/api/search/spotify",
-    "title": "Info Spotify",
-    "desc": "Info track/album Spotify dari link open.spotify.com (oEmbed resmi).",
-    "params": [
-      {
-        "name": "url",
-        "label": "Link Spotify",
-        "example": "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
-        "required": true
-      }
-    ]
-  },
-  {
     "cat": "Tools",
     "method": "GET",
     "path": "/api/tools/base64",
@@ -775,6 +760,573 @@ module.exports = [
         "label": "Kode",
         "example": "rev",
         "required": true
+      }
+    ]
+  },
+  {
+    "cat": "Download",
+    "method": "GET",
+    "path": "/api/download/ytdownload",
+    "title": "Download YouTube MP4",
+    "desc": "Video YouTube publik MP4 quality 360/480/720, maks 15 menit/25 MB, link stream bertanda tangan. Alias root: /download/ytdownload.",
+    "params": [
+      {
+        "name": "url",
+        "label": "Link YouTube",
+        "example": "https://youtu.be/dQw4w9WgXcQ",
+        "required": true
+      },
+      {
+        "name": "quality",
+        "label": "360/480/720",
+        "example": "360"
+      }
+    ]
+  },
+  {
+    "cat": "Download",
+    "method": "GET",
+    "path": "/api/download/ytmusik",
+    "title": "Download YouTube Musik",
+    "desc": "Audio full YouTube (m4a/webm, bukan transcode MP3). Alias root: /download/ytmusik.",
+    "params": [
+      {
+        "name": "url",
+        "label": "Link YouTube",
+        "example": "https://youtu.be/dQw4w9WgXcQ",
+        "required": true
+      }
+    ]
+  },
+  {
+    "cat": "Search",
+    "method": "GET",
+    "path": "/api/search/spotify",
+    "title": "Search Spotify",
+    "desc": "Cari track/album/artist Spotify, atau info dari link open.spotify.com.",
+    "params": [
+      {
+        "name": "query",
+        "label": "Kata kunci / link",
+        "example": "danger line",
+        "required": true
+      },
+      {
+        "name": "limit",
+        "label": "Jumlah hasil",
+        "example": "10"
+      }
+    ]
+  },
+  {
+    "cat": "Search",
+    "method": "GET",
+    "path": "/api/search/templateviral",
+    "title": "Search Template Viral",
+    "desc": "Cari template CapCut / preset Alight Motion publik.",
+    "params": [
+      {
+        "name": "query",
+        "label": "Kata kunci",
+        "example": "jj",
+        "required": true
+      },
+      {
+        "name": "category",
+        "label": "all/capcut/alight-motion",
+        "example": "all"
+      },
+      {
+        "name": "limit",
+        "label": "Jumlah hasil",
+        "example": "10"
+      }
+    ]
+  },
+  {
+    "cat": "Search",
+    "method": "GET",
+    "path": "/api/search/auralys",
+    "title": "Auralys",
+    "desc": "Search/detail/lyric lagu: mode=search|detail|lyric.",
+    "params": [
+      {
+        "name": "mode",
+        "label": "search/detail/lyric",
+        "example": "search",
+        "required": true
+      },
+      {
+        "name": "query",
+        "label": "Judul + artis",
+        "example": "danger line avenged sevenfold",
+        "required": true
+      }
+    ]
+  },
+  {
+    "cat": "Search",
+    "method": "GET",
+    "path": "/api/search/pinterest",
+    "title": "Search Pinterest",
+    "desc": "action=search cari pin, action=download ambil media dari URL pin. Sumber bisa menolak IP tertentu (503 jujur).",
+    "params": [
+      {
+        "name": "action",
+        "label": "search/download",
+        "example": "search",
+        "required": true
+      },
+      {
+        "name": "query",
+        "label": "Kata kunci",
+        "example": "kucing"
+      },
+      {
+        "name": "url",
+        "label": "URL pin",
+        "example": ""
+      },
+      {
+        "name": "limit",
+        "label": "Jumlah hasil",
+        "example": "10"
+      }
+    ]
+  },
+  {
+    "cat": "Tools",
+    "method": "GET",
+    "path": "/api/tools/amfinder",
+    "title": "AM Finder",
+    "desc": "Cari link preset Alight Motion dari link TikTok/YouTube.",
+    "params": [
+      {
+        "name": "url",
+        "label": "Link TikTok/YouTube",
+        "example": "https://youtu.be/dQw4w9WgXcQ",
+        "required": true
+      }
+    ]
+  },
+  {
+    "cat": "Tools",
+    "method": "GET",
+    "path": "/api/tools/tempmail",
+    "title": "TempMail",
+    "desc": "Email sementara: action=create|inbox|mail|domains. Provider publik bisa menolak IP server (503 jujur).",
+    "params": [
+      {
+        "name": "action",
+        "label": "create/inbox/mail/domains",
+        "example": "create",
+        "required": true
+      }
+    ]
+  },
+  {
+    "cat": "Tools",
+    "method": "POST",
+    "path": "/api/tools/hd",
+    "title": "HD Gambar",
+    "desc": "Upload gambar form-data file + multiplier 2/4, diperbesar lokal (bukan AI upscale). TRY docs belum dukung upload, pakai cURL.",
+    "params": []
+  },
+  {
+    "cat": "Tools",
+    "method": "POST",
+    "path": "/api/tools/removebg",
+    "title": "RemoveBG",
+    "desc": "Upload gambar form-data file maks 10 MB. Butuh REMOVE_BG_API_KEY milik sendiri, tanpa itu 503 jujur.",
+    "params": []
+  },
+  {
+    "cat": "Stalker",
+    "method": "GET",
+    "path": "/api/stalker/x",
+    "title": "Stalk X",
+    "desc": "Profil X publik: nama, bio, followers, avatar.",
+    "params": [
+      {
+        "name": "username",
+        "label": "Username X",
+        "example": "elonmusk",
+        "required": true
+      }
+    ]
+  },
+  {
+    "cat": "Stalker",
+    "method": "GET",
+    "path": "/api/stalker/threads",
+    "title": "Stalk Threads",
+    "desc": "Profil Threads publik; field tak publik null + catatan.",
+    "params": [
+      {
+        "name": "username",
+        "label": "Username Threads",
+        "example": "zuck",
+        "required": true
+      }
+    ]
+  },
+  {
+    "cat": "Stalker",
+    "method": "GET",
+    "path": "/api/stalker/instagram",
+    "title": "Stalk Instagram",
+    "desc": "Profil Instagram publik; field tak publik null + catatan, tanpa login.",
+    "params": [
+      {
+        "name": "username",
+        "label": "Username Instagram",
+        "example": "instagram",
+        "required": true
+      }
+    ]
+  },
+  {
+    "cat": "Stalker",
+    "method": "GET",
+    "path": "/api/stalker/ff",
+    "title": "Stalk Free Fire",
+    "desc": "Nickname FF dari ID + region bila validator publik menjawab; selain itu null jujur.",
+    "params": [
+      {
+        "name": "id",
+        "label": "ID Free Fire",
+        "example": "",
+        "required": true
+      },
+      {
+        "name": "region",
+        "label": "Region",
+        "example": "ID"
+      }
+    ]
+  },
+  {
+    "cat": "Stalker",
+    "method": "GET",
+    "path": "/api/stalker/ml",
+    "title": "Stalk Mobile Legends",
+    "desc": "Nickname ML dari ID + Zone bila validator publik menjawab; selain itu null jujur.",
+    "params": [
+      {
+        "name": "id",
+        "label": "ID ML",
+        "example": "",
+        "required": true
+      },
+      {
+        "name": "zone",
+        "label": "Zone",
+        "example": "",
+        "required": true
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/lyricdev",
+    "title": "Canvas LyricDev",
+    "desc": "Video lirik gaya code editor (SVG animasi) + status /api/canvas/lyricdev/:id. GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/cardisplay",
+    "title": "Canvas Car Display",
+    "desc": "Gambar teks di layar display mobil (SVG). GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/fakeff",
+    "title": "Canvas Fake FF",
+    "desc": "Gambar lobby Free Fire palsu solo/duo/squad (SVG). GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "AI Image",
+    "method": "POST",
+    "path": "/api/canvas/nanobanana",
+    "title": "NanoBanana AI Image",
+    "desc": "AI image text2img/editimg. Editimg filter lokal, dilabeli jujur. GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "AI Image",
+    "method": "POST",
+    "path": "/api/canvas/imgtoimg",
+    "title": "AI Img to Img",
+    "desc": "Edit foto upload + prompt (filter lokal, dilabeli jujur). GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/ktj",
+    "title": "Canvas KTJ",
+    "desc": "Kartu Keterangan Jomok (SVG), field kosong = acak. GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/fakecallandro",
+    "title": "Canvas Fake Call Android",
+    "desc": "Fake call WhatsApp Android (SVG), upload foto profil. GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/fakecallios",
+    "title": "Canvas Fake Call iOS",
+    "desc": "Fake call WhatsApp iOS (SVG), upload foto profil. GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/igqc",
+    "title": "Canvas IG Quote Chat",
+    "desc": "Quote chat Instagram (SVG). GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/postig",
+    "title": "Canvas Post IG",
+    "desc": "Post Instagram gaya feed (SVG), upload foto utama. GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/ttqc",
+    "title": "Canvas TT Quote Chat",
+    "desc": "Quote chat TikTok (SVG). GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/igstory",
+    "title": "Canvas IG Story",
+    "desc": "Story Instagram (SVG), upload foto utama. GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/spotifycover",
+    "title": "Canvas Spotify Cover",
+    "desc": "Spotify Now Playing cover (SVG). GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/profile-yt",
+    "title": "Canvas Profile YT",
+    "desc": "Kartu profil channel YouTube mobile/desktop dark/light (SVG). GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/posterlagu",
+    "title": "Canvas Poster Lagu",
+    "desc": "Poster 1-5 lagu dari foto upload (SVG) + status :id. GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
+      }
+    ]
+  },
+  {
+    "cat": "Canvas",
+    "method": "POST",
+    "path": "/api/canvas/meme-hamburger",
+    "title": "Canvas Meme Hamburger",
+    "desc": "Meme hamburger (SVG animasi) + status :id. GET query / POST form juga bisa; upload foto pakai multipart (TRY docs: isi field teks).",
+    "params": [
+      {
+        "name": "text",
+        "label": "Teks/nama/prompt",
+        "example": "Revinza"
+      },
+      {
+        "name": "name",
+        "label": "Nama",
+        "example": "Revinza"
       }
     ]
   },
