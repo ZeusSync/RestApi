@@ -41,14 +41,45 @@ test('recalc setelah layout stabil + animasi tidak diganggu recalc', () => {
     assert.match(html, /orientationchange/);
     assert.match(html, /addEventListener\('load',schedulePlace\)/);
     assert.match(html, /MutationObserver/);
-    assert.match(html, /if\(animating\)\{setTimeout\(schedulePlace,700\)/);
+    assert.match(html, /if\(animating\)\{setTimeout\(schedulePlace,850\)/);
     assert.match(html, /requestAnimationFrame\(function\(\)\{requestAnimationFrame/);
-    assert.match(html, /duration:650/);
+    assert.match(html, /duration:780/);
   }
 });
 test('pill dibuat ulang bila renderNav menghapusnya', () => {
   for (const html of files) {
     assert.match(html, /function ensurePill\(\)/);
     assert.match(html, /overflow:hidden/);
+  }
+});
+test('blob air: radius morph asimetris, bukan kapsul 9999px', () => {
+  for (const html of files) {
+    assert.match(html, /@keyframes blobWobble/);
+    assert.match(html, /border-radius:58% 42% 55% 45%\/64% 58% 42% 36%/);
+    assert.match(html, /animation:blobWobble/);
+    assert.doesNotMatch(html, /\.nav-pill\{[^}]*border-radius:9999px/);
+  }
+});
+test('blob melar seperti air tertarik lalu membulat, animasi terlihat', () => {
+  for (const html of files) {
+    assert.match(html, /var stretch=Math\.min\(Math\.max\(g1\.w,g2\.w\)\+dist\*\.82/);
+    assert.match(html, /borderRadius:rDrop/);
+    assert.match(html, /hThin=Math\.round\(g1\.h\*\.72\)/);
+    assert.match(html, /duration:780/);
+    assert.match(html, /location\.href=a\.href;\},560\)/);
+    // klik menyimpan tab asal supaya halaman baru blob meluncur dari sana
+    assert.match(html, /var asal=cur\(\); if\(asal&&asal!==a\)save\(asal\)/);
+  }
+});
+test('geometri stretch blob tetap di dalam nav', () => {
+  for (const navW of [336, 366, 620]) for (const tabs of [5, 6]) {
+    const tabW = (navW - 12 - 4 * (tabs - 1)) / tabs;
+    const gs = Array.from({length: tabs}, (_, i) => geo(navW, 64, 6 + i * (tabW + 4), tabW));
+    for (const g1 of gs) for (const g2 of gs) {
+      const dist = Math.abs(g2.x - g1.x), dir = g2.x > g1.x ? 1 : -1;
+      const stretch = Math.min(Math.max(g1.w, g2.w) + dist * .82, navW - MARGIN * 2);
+      const midX = Math.max(MARGIN, Math.min(dir > 0 ? g1.x : g2.x + g2.w - stretch, navW - stretch - MARGIN));
+      assert.ok(midX >= MARGIN && midX + stretch <= navW - MARGIN, 'stretch di dalam nav');
+    }
   }
 });
