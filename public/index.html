@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Revinza API — Dokumentasi</title>
-<meta name="description" content="Dokumentasi Revinza API: download TikTok/YouTube, search, AI, makna lagu, TTS, scrape, dan CRUD. Coba endpoint langsung dari browser.">
+<meta name="description" content="Dokumentasi Revinza API: download TikTok/YouTube, search, AI, makna lagu, scrape, dan CRUD. Coba endpoint langsung dari browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23a5f3fc'/%3E%3Cstop offset='.55' stop-color='%2393c5fd'/%3E%3Cstop offset='1' stop-color='%235eead4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='44' font-family='Arial Black' font-size='34' fill='%230b1026' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
 <style>
 :root{
@@ -225,15 +225,25 @@ body{background:radial-gradient(60vw 40vw at 85% -10%,rgba(255,255,255,.07),tran
 .overlay{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background:rgba(0,0,0,.55)}
 input,select,textarea{background:rgba(255,255,255,.06)}
 pre.code,.path,.baseurl code{background:rgba(255,255,255,.06)}
-.bottomnav{background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.06));
-  border:1px solid rgba(255,255,255,.22);box-shadow:0 14px 36px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.35);
-  -webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);overflow:hidden}
+/* Navbar kaca cair / liquid glass (Rev 2027-01-02, referensi video musik):
+   pill aktif kaca transparan yang bergeser + melar seperti jelly antar tab.
+   Blur ringan saja biar HP tidak berat; tanpa JS tab aktif tetap berlatar. */
+.bottomnav{background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 55%,rgba(255,255,255,.10));
+  border:1px solid rgba(255,255,255,.26);
+  box-shadow:0 16px 40px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.12);
+  -webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);overflow:hidden}
 .bottomnav a{position:relative;z-index:1;transition:color .25s ease,transform .15s ease}
-.bottomnav a.active{background:transparent;box-shadow:none;border-color:transparent;color:#000}
-.bottomnav .nav-pill{position:absolute;top:6px;bottom:6px;left:0;width:60px;border-radius:999px;z-index:0;
-  background:linear-gradient(135deg,rgba(255,255,255,.97),rgba(220,220,228,.9));
-  box-shadow:inset 0 1px 0 #fff,0 6px 18px rgba(255,255,255,.22);
-  transform:translateX(6px);transition:transform .38s cubic-bezier(.22,1,.36,1),width .38s cubic-bezier(.22,1,.36,1);will-change:transform,width}
+.bottomnav a svg{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+.bottomnav a.active svg{transform:translateY(-1px) scale(1.08)}
+.bottomnav.has-pill a.active{background:transparent;box-shadow:none;border-color:transparent;color:#fff}
+.bottomnav .nav-pill{position:absolute;top:6px;bottom:6px;left:0;width:60px;border-radius:999px;z-index:0;pointer-events:none;
+  background:linear-gradient(150deg,rgba(255,255,255,.42),rgba(255,255,255,.16) 48%,rgba(255,255,255,.26));
+  border:1px solid rgba(255,255,255,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -8px 14px rgba(255,255,255,.10),0 6px 18px rgba(0,0,0,.35);
+  -webkit-backdrop-filter:blur(6px) saturate(180%);backdrop-filter:blur(6px) saturate(180%);
+  transform:translateX(6px);transform-origin:left center;will-change:transform,width}
+.bottomnav .nav-pill::after{content:"";position:absolute;left:14%;right:14%;top:3px;height:42%;border-radius:999px;
+  background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .bar,.bottomnav{background:rgba(18,18,22,.94)}}
 @media (prefers-reduced-motion:reduce){
@@ -266,7 +276,7 @@ pre.code,.path,.baseurl code{background:rgba(255,255,255,.06)}
 <main id="atas">
   <section class="hero">
     <h1>Dokumentasi <span class="hl">Revinza API</span></h1>
-    <p>API punya RevinzaBotz: download TikTok/YouTube/media, search YouTube/lagu/lirik/Wikipedia/TikTok, AI chat, makna lagu, cerita Kacaurus, text-to-speech, scrape halaman publik, dan CRUD data. Semua endpoint di bawah beneran hidup — klik <b>TRY</b> buat nyoba langsung dari browser.</p>
+    <p>API punya RevinzaBotz: download TikTok/YouTube/media, search YouTube/lagu/lirik/Wikipedia/TikTok, AI chat, makna lagu, scrape halaman publik, dan CRUD data. Semua endpoint di bawah beneran hidup — klik <b>TRY</b> buat nyoba langsung dari browser.</p>
     <div class="hero-stats">
       <div class="stat"><b id="statTotal">–</b>endpoint</div>
       <div class="stat"><b id="statCat">–</b>kategori</div>
@@ -387,14 +397,10 @@ const BASE = location.origin;
 const ENDPOINTS = [
   { cat:'AI', method:'GET', path:'/api/ai', title:'AI Chat', desc:'Tanya AI, dijawab bahasa Indonesia.',
     params:[{name:'q', label:'Pertanyaan', example:'halo, apa kabar?', required:true}] },
+  { cat:'AI', method:'GET', path:'/api/ai/agent', title:'Agen AI Revinza', desc:'Agen AI yang ingat konteks obrolan per session. Bisa hitung, cuaca, kurs, terjemahan, cari web, dan jam WIB. Otak: 9Router.',
+    params:[{name:'q', label:'Perintah / pertanyaan', example:'cuaca Padang', required:true},{name:'session', label:'Session (opsional)', example:'user1'}] },
   { cat:'Musik & Cerita', method:'GET', path:'/api/maknalagu', title:'Makna Lagu', desc:'Naskah kisah dan makna lagu + info lagu (album, tahun, cover).',
     params:[{name:'q', label:'Judul lagu + artis', example:'Danger Line Avenged Sevenfold', required:true}] },
-  { cat:'Musik & Cerita', method:'GET', path:'/api/kacaurus', title:'Cerita Kacaurus', desc:'Naskah cerita pendek hangat dari ide kamu.',
-    params:[{name:'q', label:'Ide cerita', example:'pintu kecil di rumah nenek', required:true}] },
-  { cat:'Musik & Cerita', method:'GET', path:'/api/dangerline', title:'Danger Line', desc:'Naskah kisah Danger Line — Avenged Sevenfold, siap dibacakan.', params:[] },
-  { cat:'Musik & Cerita', method:'GET', path:'/api/tts', title:'Text to Speech', desc:'Ubah teks jadi audio MP3. Hasilnya bisa langsung diputar di sini.',
-    params:[{name:'text', label:'Teks', example:'halo dunia, ini Revinza API', required:true},
-            {name:'lang', label:'Bahasa', example:'id'}], audio:true },
   { cat:'Download', method:'GET', path:'/api/download/tiktok', title:'Download TikTok', desc:'Ambil video TikTok tanpa watermark + HD + audio + cover dari link. Slide foto juga didukung.',
     params:[{name:'url', label:'Link TikTok', example:'https://www.tiktok.com/@tiktok/video/7106594312292453675', required:true}] },
   { cat:'Download', method:'GET', path:'/api/download/youtube', title:'Download YouTube', desc:'Download YouTube: judul, channel, thumbnail HD, link embed, plus audio FULL siap kirim ke WhatsApp (audio/audioUrl, berlaku 2 jam). Maks 15 menit / 25 MB.',
@@ -840,16 +846,77 @@ tickClock(); setInterval(tickClock, 1000);
 </script>
 
 <script>
-(function(){function pill(){var nav=document.querySelector('.bottomnav');if(!nav)return;
- var links=[].slice.call(nav.querySelectorAll('a'));if(!links.length)return;
- var p=nav.querySelector('.nav-pill');if(!p){p=document.createElement('span');p.className='nav-pill';nav.insertBefore(p,nav.firstChild);}
- function move(a){if(!a)return;p.style.width=a.offsetWidth+'px';p.style.transform='translateX('+a.offsetLeft+'px)';}
- function cur(){return nav.querySelector('a.active')||links[0];}
- move(cur());requestAnimationFrame(function(){move(cur());});
- links.forEach(function(a){a.addEventListener('click',function(){links.forEach(function(x){x.classList.remove('active')});a.classList.add('active');move(a);});});
- window.addEventListener('resize',function(){move(cur())});
- new MutationObserver(function(){move(cur())}).observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});}
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',pill);else pill();})();
+/* Navbar kaca cair: pill bergeser + melar (stretch) antar tab, termasuk
+   setelah pindah halaman (posisi tab sebelumnya disimpan di sessionStorage).
+   Tanpa JS link tetap jalan dan tab aktif tetap berlatar dari CSS dasar. */
+(function(){
+  var nav=document.querySelector('.bottomnav'); if(!nav) return;
+  var reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var KEY='revinza-nav-pill';
+  function links(){return [].slice.call(nav.querySelectorAll('a'));}
+  function cur(){var ls=links();return nav.querySelector('a.active')||ls[0];}
+  var p=nav.querySelector('.nav-pill');
+  if(!p){p=document.createElement('span');p.className='nav-pill';p.setAttribute('aria-hidden','true');
+    nav.insertBefore(p,nav.firstChild);}
+  nav.classList.add('has-pill');
+  function place(a){if(!a)return;p.style.width=a.offsetWidth+'px';
+    p.style.transform='translateX('+a.offsetLeft+'px)';}
+  function jelly(from,to){
+    if(!from||!to||from===to||reduced||!p.animate){place(to);return;}
+    var x1=from.offsetLeft,w1=from.offsetWidth,x2=to.offsetLeft,w2=to.offsetWidth;
+    var dir=x2>x1?1:-1, dist=Math.abs(x2-x1);
+    var stretch=w1+Math.min(dist*.55,w1*.9);           /* melar ke arah tujuan */
+    var midX=dir>0?x1:x2+w2-stretch;
+    var over=x2+dir*Math.min(6,dist*.06);              /* overshoot kecil */
+    p.getAnimations&&p.getAnimations().forEach(function(an){an.cancel();});
+    place(to);
+    p.animate([
+      {transform:'translateX('+x1+'px) scaleY(1)',width:w1+'px',offset:0},
+      {transform:'translateX('+midX+'px) scaleY(.9)',width:stretch+'px',offset:.42},
+      {transform:'translateX('+over+'px) scaleY(1.06)',width:(w2*.94)+'px',offset:.78},
+      {transform:'translateX('+x2+'px) scaleY(1)',width:w2+'px',offset:1}
+    ],{duration:520,easing:'cubic-bezier(.22,1,.36,1)'});
+  }
+  function save(a){try{sessionStorage.setItem(KEY,JSON.stringify(
+    {href:a.getAttribute('href'),i:links().indexOf(a)}));}catch(e){}}
+  function prevLink(){
+    try{var raw=sessionStorage.getItem(KEY);if(!raw)return null;
+      var d=JSON.parse(raw),ls=links();
+      return ls.filter(function(a){return a.getAttribute('href')===d.href;})[0]||ls[d.i]||null;
+    }catch(e){return null;}
+  }
+  function init(){
+    var to=cur(); if(!to)return;
+    var from=prevLink();
+    if(from&&from!==to){place(from);requestAnimationFrame(function(){jelly(from,to);});}
+    else place(to);
+    save(to);
+  }
+  nav.addEventListener('click',function(ev){
+    var a=ev.target.closest?ev.target.closest('a'):null;
+    if(!a||!nav.contains(a))return;
+    save(a);
+    if(reduced||ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey||ev.button>0)return;
+    var from=cur();
+    if(a===from)return;
+    ev.preventDefault();
+    links().forEach(function(x){x.classList.remove('active');});
+    a.classList.add('active');
+    jelly(from,a);
+    setTimeout(function(){location.href=a.href;},300);
+  });
+  window.addEventListener('resize',function(){place(cur());});
+  var lastCount=links().length;
+  new MutationObserver(function(){
+    var ls=links();
+    if(ls.length!==lastCount){lastCount=ls.length;place(cur());}
+  }).observe(nav,{childList:true});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
+  else init();
+  /* app.html menggambar nav setelah data login masuk: posisikan ulang */
+  setTimeout(function(){place(cur());},600);
+  setTimeout(function(){place(cur());},1600);
+})();
 </script>
 </body>
 </html>
