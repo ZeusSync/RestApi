@@ -201,7 +201,7 @@ pre.code,.path,.baseurl code{background:rgba(255,255,255,.06)}
     inset 16px 0 20px -12px rgba(255,255,255,.45),inset -16px 0 20px -12px rgba(255,255,255,.45),
     0 6px 18px rgba(0,0,0,.35);
   -webkit-backdrop-filter:blur(6px) saturate(185%);backdrop-filter:blur(6px) saturate(185%);
-  transform:translateX(3px);transform-origin:center;will-change:transform,width}
+  transform:none;transform-origin:center;will-change:transform,width}
 .bottomnav .nav-pill::before{content:"";position:absolute;left:18%;right:18%;top:9%;height:62%;border-radius:999px;
   background:radial-gradient(ellipse 100% 100% at 50% 42%,rgba(255,255,255,.42),rgba(255,255,255,0) 72%);pointer-events:none}
 .bottomnav .nav-pill::after{content:"";position:absolute;left:22%;right:22%;top:2px;height:34%;border-radius:999px;
@@ -1012,65 +1012,81 @@ async function render(newKey){
 </script>
 
 <script>
-/* Navbar kaca cair: pill bergeser + melar (stretch) antar tab, termasuk
-   setelah pindah halaman (posisi tab sebelumnya disimpan di sessionStorage).
-   Tanpa JS link tetap jalan dan tab aktif tetap berlatar dari CSS dasar. */
+/* Navbar kaca cair: pill kapsul lonjong bergeser + melar antar tab, termasuk
+   setelah pindah halaman. Posisi akhir MURNI left/top/width/height px dari
+   getBoundingClientRect relatif nav (tanpa transform sisa), dihitung ulang
+   tiap layout berubah. Tanpa JS link tetap jalan. */
 (function(){
   var nav=document.querySelector('.bottomnav'); if(!nav) return;
   var reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var KEY='revinza-nav-pill';
+  var KEY='revinza-nav-pill', MARGIN=6, animating=false, booted=false, rafId=0;
   function links(){return [].slice.call(nav.querySelectorAll('a'));}
-  function cur(){var ls=links();return nav.querySelector('a.active')||ls[0];}
-  var p=nav.querySelector('.nav-pill');
-  if(!p){p=document.createElement('span');p.className='nav-pill';p.setAttribute('aria-hidden','true');
-    nav.insertBefore(p,nav.firstChild);}
-  nav.classList.add('has-pill');
-  /* Geometri kapsul lonjong secukupnya: pill hanya sedikit lebih lebar
-     dari slot tab (maks +10px total) agar tidak menutupi label sebelah,
-     terpusat persis di tab aktif dan selalu di dalam nav. Tinggi pill
-     dikunci CSS calc(100% - 12px) sehingga tidak bisa meluber vertikal. */
-  function geo(a){
-    var tw=a.offsetWidth, cx=a.offsetLeft+tw/2;
-    var w=Math.min(Math.round(tw*1.16),tw+10,nav.clientWidth-12);
-    var x=Math.max(6,Math.min(Math.round(cx-w/2),nav.clientWidth-w-6));
-    return {x:x,w:w};
-  }
+  function cur(){var ls=links();return nav.querySelector('a.active')||ls[0]||null;}
+  var p=document.createElement('span');p.className='nav-pill';p.setAttribute('aria-hidden','true');
   function ensurePill(){
-    if(!p.isConnected||p.parentNode!==nav){nav.insertBefore(p,nav.firstChild);}
+    var old=nav.querySelector('.nav-pill');
+    if(old&&old!==p)p=old;
+    if(p.parentNode!==nav)nav.insertBefore(p,nav.firstChild);
     nav.classList.add('has-pill');
   }
-  function place(a){if(!a)return;ensurePill();var g=geo(a);p.style.width=g.w+'px';
-    p.style.transform='translateX('+g.x+'px)';}
+  /* Geometri terkunci: margin >=6px semua sisi, tinggi = tinggi nav - 12px
+     persis, lebar kapsul = slot tab + 8px maks, terpusat di tab aktif.
+     Diukur dari rect live, jadi benar berapapun jumlah tab (Owner dst). */
+  function geo(a){
+    var nr=nav.getBoundingClientRect(), ar=a.getBoundingClientRect();
+    var navW=nav.clientWidth, navH=nav.clientHeight;
+    var cx=(ar.left-nr.left)+ar.width/2;
+    var w=Math.max(24,Math.min(Math.round(ar.width)+8,navW-MARGIN*2));
+    var x=Math.max(MARGIN,Math.min(Math.round(cx-w/2),navW-w-MARGIN));
+    return {x:x,w:w,y:MARGIN,h:Math.max(24,navH-MARGIN*2)};
+  }
+  function cancelAnims(){if(p.getAnimations)p.getAnimations().forEach(function(an){an.cancel();});}
+  function apply(g){p.style.left=g.x+'px';p.style.top=g.y+'px';
+    p.style.width=g.w+'px';p.style.height=g.h+'px';p.style.transform='none';}
+  function place(a){if(!a)return;ensurePill();cancelAnims();animating=false;apply(geo(a));}
   function jelly(from,to){
     if(!from||!to||from===to||reduced||!p.animate){place(to);return;}
-    var g1=geo(from),g2=geo(to);
+    ensurePill();cancelAnims();
+    var g1=geo(from),g2=geo(to),navW=nav.clientWidth;
     var dir=g2.x>g1.x?1:-1, dist=Math.abs(g2.x-g1.x);
-    var stretch=Math.max(g1.w,g2.w)+Math.min(dist*.5,g1.w*.75); /* melar ke arah tujuan */
-    var midX=dir>0?g1.x:g2.x+g2.w-stretch;
-    midX=Math.max(6,Math.min(midX,nav.clientWidth-stretch-6));
-    var over=Math.max(6,Math.min(g2.x+dir*Math.min(6,dist*.06),nav.clientWidth-g2.w-6));
-    p.getAnimations&&p.getAnimations().forEach(function(an){an.cancel();});
-    place(to);
-    p.animate([
-      {transform:'translateX('+g1.x+'px) scaleY(1)',width:g1.w+'px',offset:0},
-      {transform:'translateX('+midX+'px) scaleY(.88)',width:stretch+'px',offset:.42},
-      {transform:'translateX('+over+'px) scaleY(1.02)',width:(g2.w*.95)+'px',offset:.78},
-      {transform:'translateX('+g2.x+'px) scaleY(1)',width:g2.w+'px',offset:1}
-    ],{duration:560,easing:'cubic-bezier(.22,1,.36,1)'});
+    var stretch=Math.min(Math.max(g1.w,g2.w)+Math.min(dist*.45,g1.w*.7),navW-MARGIN*2);
+    var midX=Math.max(MARGIN,Math.min(dir>0?g1.x:g2.x+g2.w-stretch,navW-stretch-MARGIN));
+    var over=Math.max(MARGIN,Math.min(g2.x+dir*Math.min(5,dist*.05),navW-g2.w-MARGIN));
+    apply(g1); /* mulai persis di tab sebelumnya, terlihat meluncur */
+    animating=true;
+    var an=p.animate([
+      {left:g1.x+'px',width:g1.w+'px',transform:'scaleY(1)',offset:0},
+      {left:midX+'px',width:stretch+'px',transform:'scaleY(.9)',offset:.45},
+      {left:over+'px',width:Math.round(g2.w*.96)+'px',transform:'scaleY(1.01)',offset:.8},
+      {left:g2.x+'px',width:g2.w+'px',transform:'scaleY(1)',offset:1}
+    ],{duration:650,easing:'cubic-bezier(.22,1,.36,1)',fill:'none'});
+    function done(){animating=false;apply(geo(to));}
+    if(an.finished&&an.finished.then)an.finished.then(done).catch(done);
+    else an.onfinish=done;
   }
   function save(a){try{sessionStorage.setItem(KEY,JSON.stringify(
     {href:a.getAttribute('href'),i:links().indexOf(a)}));}catch(e){}}
   function prevLink(){
-    try{var raw=sessionStorage.getItem(KEY);if(!raw)return null;
-      var d=JSON.parse(raw),ls=links();
+    try{var d=JSON.parse(sessionStorage.getItem(KEY)||'null');if(!d)return null;
+      var ls=links();
       return ls.filter(function(a){return a.getAttribute('href')===d.href;})[0]||ls[d.i]||null;
     }catch(e){return null;}
   }
+  /* Recalc setelah layout stabil; jangan ganggu animasi meluncur yang
+     sedang jalan — jadwalkan ulang sesudahnya. */
+  function schedulePlace(){
+    if(rafId)cancelAnimationFrame(rafId);
+    rafId=requestAnimationFrame(function(){rafId=0;
+      if(animating){setTimeout(schedulePlace,700);return;}
+      var to=cur();if(to)place(to);});
+  }
   function init(){
-    var to=cur(); if(!to)return; booted=true; ensurePill();
+    var to=cur();if(!to)return;booted=true;ensurePill();
     var from=prevLink();
-    if(from&&from!==to){place(from);requestAnimationFrame(function(){jelly(from,to);});}
-    else place(to);
+    if(from&&from!==to&&!reduced){
+      place(from);
+      requestAnimationFrame(function(){requestAnimationFrame(function(){jelly(from,to);});});
+    }else place(to);
     save(to);
   }
   nav.addEventListener('click',function(ev){
@@ -1078,31 +1094,26 @@ async function render(newKey){
     if(!a||!nav.contains(a))return;
     save(a);
     if(reduced||ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey||ev.button>0)return;
-    var from=cur();
-    if(a===from)return;
+    var from=cur();if(a===from)return;
     ev.preventDefault();
     links().forEach(function(x){x.classList.remove('active');});
     a.classList.add('active');
     jelly(from,a);
-    setTimeout(function(){location.href=a.href;},300);
+    setTimeout(function(){location.href=a.href;},430);
   });
-  window.addEventListener('resize',function(){place(cur());});
-  var booted=false;
+  window.addEventListener('resize',schedulePlace);
+  window.addEventListener('orientationchange',schedulePlace);
+  window.addEventListener('load',schedulePlace);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(schedulePlace);
   new MutationObserver(function(){
-    /* renderNav() di app.html menimpa innerHTML nav dan menghapus pill:
-       buat ulang pill lalu posisikan; animasi antar halaman jalan saat
-       link pertama kali muncul. */
     if(!links().length)return;
     ensurePill();
-    if(!booted){booted=true;init();}
-    else place(cur());
+    if(!booted)init();else schedulePlace();
   }).observe(nav,{childList:true});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
   else init();
-  /* app.html menggambar nav setelah data login masuk: posisikan ulang */
-  setTimeout(function(){place(cur());},600);
-  setTimeout(function(){place(cur());},1600);
-  window.addEventListener('load',function(){place(cur());});
+  setTimeout(schedulePlace,600);
+  setTimeout(schedulePlace,1600);
 })();
 </script>
 </body>
