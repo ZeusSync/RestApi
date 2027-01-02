@@ -232,11 +232,16 @@ pre.code,.path,.baseurl code{background:rgba(255,255,255,.06)}
   border:1px solid rgba(255,255,255,.26);
   box-shadow:0 16px 40px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.12);
   -webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);overflow:hidden}
-.bottomnav a{position:relative;z-index:1;transition:color .25s ease,transform .15s ease}
+.bottomnav{-webkit-tap-highlight-color:transparent}
+.bottomnav a{position:relative;z-index:1;border-radius:999px;transition:color .25s ease,transform .15s ease;
+  -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;
+  -webkit-user-select:none;user-select:none}
+.bottomnav a::selection{background:transparent}
+.bottomnav.has-pill a:active{background:transparent}
 .bottomnav a svg{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
 .bottomnav a.active svg{transform:translateY(-1px) scale(1.08)}
 .bottomnav.has-pill a.active{background:transparent;box-shadow:none;border-color:transparent;color:#fff}
-.bottomnav .nav-pill{position:absolute;top:6px;bottom:6px;left:0;width:60px;border-radius:999px;z-index:0;pointer-events:none;
+.bottomnav .nav-pill{position:absolute;top:6px;bottom:6px;left:0;width:60px;border-radius:9999px;overflow:hidden;z-index:0;pointer-events:none;
   background:linear-gradient(150deg,rgba(255,255,255,.42),rgba(255,255,255,.16) 48%,rgba(255,255,255,.26));
   border:1px solid rgba(255,255,255,.55);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -8px 14px rgba(255,255,255,.10),0 6px 18px rgba(0,0,0,.35);
