@@ -24,11 +24,9 @@ router.use(parityRouter);
 router.use(requireApiKeyLegacy, legacyLimiter);
 
 router.get('/maknalagu', controller.maknalagu);
-router.get('/kacaurus', controller.kacaurus);
 router.get('/ai', controller.ai);
-router.get('/tts', controller.tts);
-router.get('/dangerline', controller.dangerline);
-router.get('/dongengline', controller.dangerline); // alias nama di docs
+router.get('/ai/agent', controller.agent);
+router.post('/ai/agent', controller.agent);
 router.get('/scrape', controller.scrape);
 
 // Tahap 2: Download + Search (API key + kuota + rate limit sama).

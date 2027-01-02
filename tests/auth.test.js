@@ -122,7 +122,7 @@ test('premium bisa buat key custom', async () => {
   const res = await request(app).post('/api/me/keys').set('Cookie', userCookie).send({ custom: 'botku' });
   assert.equal(res.status, 201);
   assert.equal(res.body.data.key, 'revinza_botku');
-  const pakai = await request(app).get('/api/dangerline?apikey=revinza_botku');
+  const pakai = await request(app).get('/api/tools/uuid?apikey=revinza_botku');
   assert.equal(pakai.status, 200);
   assert.equal(pakai.body.status, true);
 });
@@ -140,7 +140,7 @@ test('TRY docs: sesi login bisa akses endpoint tanpa tempel key, kuota kepotong'
   const res = await request(app).get('/api/v1/items').set('Cookie', userCookie);
   assert.equal(res.status, 200);
   assert.equal(res.headers['x-quota-used'], String(sebelum.body.data.quota.used + 1));
-  const legacy = await request(app).get('/api/dangerline').set('Cookie', userCookie);
+  const legacy = await request(app).get('/api/tools/uuid').set('Cookie', userCookie);
   assert.equal(legacy.status, 200);
   assert.equal(legacy.body.status, true);
 });
@@ -152,19 +152,19 @@ test('sesi dari origin lain ditolak, key salah tidak ditutupi sesi', async () =>
   const salah = await request(app).get('/api/v1/items')
     .set('Cookie', userCookie).set('x-api-key', 'key-ngawur');
   assert.equal(salah.status, 401);
-  assert.equal((await request(app).get('/api/dangerline')).status, 401);
+  assert.equal((await request(app).get('/api/tools/uuid')).status, 401);
 });
 
-test('record user bentuk lama tidak bikin endpoint 500, dongengline alias jalan', async () => {
+test('record user bentuk lama tidak bikin endpoint 500, endpoint tetap jalan', async () => {
   const userService = require('../src/services/userService');
   const lama = { id: 'lama', email: 'lama@revinza.test', plan: 'vip' };
   userService.normalizeUser(lama);
   assert.deepEqual(lama.apiKeys, []);
-  assert.equal(userService.consumeQuota(lama, 'GET /api/dangerline').left, 9999);
-  userService.refundQuota(lama, 'GET /api/dangerline');
-  const res = await request(app).get('/api/dongengline').set('Cookie', userCookie);
+  assert.equal(userService.consumeQuota(lama, 'GET /api/tools/uuid').left, 9999);
+  userService.refundQuota(lama, 'GET /api/tools/uuid');
+  const res = await request(app).get('/api/tools/uuid').set('Cookie', userCookie);
   assert.equal(res.status, 200);
-  assert.equal(res.body.result.judul, 'Danger Line');
+  assert.ok(res.body.result.uuid);
 });
 
 test('cookie sesi rusak -> 401 bukan 500, alias getSession ada', async () => {

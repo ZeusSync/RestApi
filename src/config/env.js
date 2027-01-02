@@ -57,6 +57,13 @@ const config = {
   // hanya di .env server bila webhook provider sudah dipasang & diverifikasi.
   // Opsional: key provider AI supaya tidak kena limit harian IP.
   aiApiKey: process.env.REVINZA_AI_KEY || process.env.POLLINATIONS_API_KEY || '',
+  // Agen AI: provider bebas OpenAI-compatible (9Router/OpenRouter/Groq/dll).
+  // Contoh 9Router lokal: AGENT_AI_BASE_URL=http://127.0.0.1:20128/v1
+  agentAiBaseUrl: process.env.AGENT_AI_BASE_URL || '',
+  agentAiKey: process.env.AGENT_AI_KEY || '',
+  agentAiModel: process.env.AGENT_AI_MODEL || '',
+  geminiApiKey: process.env.GEMINI_API_KEY || '',
+  geminiModel: process.env.GEMINI_MODEL || '',
   paymentProvider: process.env.PAYMENT_PROVIDER || '',
   paymentApiKey: process.env.PAYMENT_API_KEY || '',
   // Alias provider QRIS yang dipakai sebagian panel API Indonesia.

@@ -22,7 +22,7 @@ const app = createApp();
 function mount(hostApp) {
   hostApp.use('/api/v1', v1Router);
   hostApp.use('/api', legacyRouter);
-  console.log('[Revinza API] endpoint aktif di /api/v1/*, /api/maknalagu, /api/kacaurus, /api/ai, /api/tts, /api/dangerline');
+  console.log('[Revinza API] endpoint aktif di /api/v1/*, /api/maknalagu, /api/ai');
 }
 
 if (require.main === module) {

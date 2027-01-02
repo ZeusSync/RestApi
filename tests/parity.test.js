@@ -57,5 +57,5 @@ test('katalog docs memuat endpoint parity', async () => {
   const paths = res.body.data.endpoints.map((e) => e.path);
   for (const p of ['/api/download/ytdownload', '/api/search/templateviral', '/api/tools/tempmail',
     '/api/canvas/postig', '/api/stalker/instagram']) assert.ok(paths.includes(p), p);
-  assert.ok(res.body.data.total >= 79);
+  assert.ok(res.body.data.total >= 76);
 });

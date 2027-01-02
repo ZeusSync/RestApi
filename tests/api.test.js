@@ -121,16 +121,16 @@ test('body JSON rusak -> 400 JSON', async () => {
   assert.equal(res.status, 400);
 });
 
-test('endpoint lama /api/dangerline tetap format lama', async () => {
-  const res = await request(app).get('/api/dangerline').set(KEY);
+test('endpoint /api/tools/uuid format lama', async () => {
+  const res = await request(app).get('/api/tools/uuid').set(KEY);
   assert.equal(res.status, 200);
   assert.equal(res.body.status, true);
   assert.equal(res.body.creator, 'Revinza');
-  assert.equal(res.body.result.judul, 'Danger Line');
+  assert.ok(res.body.result.uuid);
 });
 
 test('endpoint lama tanpa apikey -> 401 format lama', async () => {
-  const res = await request(app).get('/api/dangerline');
+  const res = await request(app).get('/api/tools/uuid');
   assert.equal(res.status, 401);
   assert.equal(res.body.status, false);
 });

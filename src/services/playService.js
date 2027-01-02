@@ -312,12 +312,93 @@ async function downloadFull(format, jenis = 'audio', opsi = {}) {
   return buffer;
 }
 
+// Cadangan bila jalur langsung ditolak IP server (cek bot / batas
+// ~1 MiB tanpa token): downloader publik tanpa key yang mengembalikan
+// MP3 utuh. Link unduhannya kedaluwarsa cepat, jadi buffer langsung
+// diambil dan diverifikasi (ukuran cocok, magic MP3, maks 25 MB /
+// 15 menit) sebelum mengaku full. Nama sumber tidak ditampilkan ke
+// pemakai; audio tetap disajikan dari proxy Revinza.
+const FALLBACK_DOWNLOADER = 'https://ytdl-neww.vercel.app/api/v2/ytmp3';
+
+async function audioFallback(videoId) {
+  const watch = `https://www.youtube.com/watch?v=${videoId}`;
+  const res = await ambil(
+    `${FALLBACK_DOWNLOADER}?url=${encodeURIComponent(watch)}&quality=128`,
+    { headers: { Accept: 'application/json' } }, 90000);
+  if (!res.ok) throw gagal503('Audio full lagu ini ditolak sumbernya saat ini. Coba lagi sebentar atau pakai preview.');
+  let j;
+  try { j = await res.json(); } catch { j = null; }
+  const durasi = Number(j?.durationSeconds) || null;
+  if (!j?.success || !j.downloadUrl || (durasi && durasi > MAX_DURATION_SECONDS)) {
+    throw gagal503('Audio full lagu ini ditolak sumbernya saat ini. Coba lagi sebentar atau pakai preview.');
+  }
+  const audioRes = await ambil(j.downloadUrl, {}, 120000);
+  if (!audioRes.ok) throw gagal503('Audio full lagu ini ditolak sumbernya saat ini. Coba lagi sebentar atau pakai preview.');
+  let buffer;
+  try { buffer = Buffer.from(await audioRes.arrayBuffer()); }
+  catch { throw gagal503('Audio full lagu ini ditolak sumbernya saat ini. Coba lagi sebentar atau pakai preview.'); }
+  const ukuranDijanjikan = Number(j.filesizeBytes) || null;
+  const magicMp3 = buffer.length > 3
+    && ((buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0)
+      || buffer.subarray(0, 3).toString('latin1') === 'ID3');
+  if (!buffer.length || buffer.length > MAX_BYTES || !magicMp3
+    || (ukuranDijanjikan && buffer.length !== ukuranDijanjikan)) {
+    throw gagal503('Audio full lagu ini tidak terunduh utuh dari sumbernya. Coba lagi sebentar.');
+  }
+  return {
+    buffer,
+    mime: 'audio/mpeg',
+    title: j.title || 'lagu',
+    durationSeconds: durasi,
+    bitrate: 128000,
+    at: Date.now(),
+  };
+}
+
+// Cadangan kedua: instance publik yang mem-proxy stream audio asli
+// (m4a itag 140). Buffer diverifikasi magic ftyp + ukuran wajar.
+async function audioFallbackProxy(videoId) {
+  const res = await ambil(
+    `https://yt.chocolatemoo53.com/latest_version?id=${videoId}&itag=140&local=true`,
+    { headers: { 'User-Agent': 'RevinzaAPI/2.3' } }, 90000);
+  if (!res.ok) throw gagal503('Audio full lagu ini ditolak sumbernya saat ini. Coba lagi sebentar atau pakai preview.');
+  let buffer;
+  try { buffer = Buffer.from(await res.arrayBuffer()); }
+  catch { throw gagal503('Audio full lagu ini ditolak sumbernya saat ini. Coba lagi sebentar atau pakai preview.'); }
+  if (buffer.length < 100 * 1024 || buffer.length > MAX_BYTES
+    || buffer.subarray(4, 8).toString('latin1') !== 'ftyp') {
+    throw gagal503('Audio full lagu ini tidak terunduh utuh dari sumbernya. Coba lagi sebentar.');
+  }
+  return { buffer, mime: 'audio/mp4', title: 'lagu', bitrate: 128000, at: Date.now() };
+}
+
+async function audioCadangan(videoId) {
+  try { return await audioFallback(videoId); }
+  catch (e) {
+    console.error('[playLagu] cadangan pertama gagal, coba cadangan kedua:', e.message);
+    return audioFallbackProxy(videoId);
+  }
+}
+
 async function audioUtuh(videoId, info) {
   const cached = cacheAudio.get(videoId);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached;
-  const buffer = await downloadFull(info.format);
-  const mime = String(info.format.mimeType || 'audio/mp4').split(';')[0];
-  const entry = { buffer, mime, title: info.details.title || 'lagu', at: Date.now() };
+  let entry;
+  try {
+    if (!info?.format?.url) throw gagal503('Stream audio full tidak tersedia untuk lagu ini saat ini.');
+    const buffer = await downloadFull(info.format);
+    entry = {
+      buffer,
+      mime: String(info.format.mimeType || 'audio/mp4').split(';')[0],
+      title: info.details.title || 'lagu',
+      bitrate: info.format.bitrate || null,
+      at: Date.now(),
+    };
+  } catch (e) {
+    console.error('[playLagu] jalur langsung gagal, coba cadangan:', e.message);
+    entry = await audioCadangan(videoId);
+    if (!entry.title || entry.title === 'lagu') entry.title = info.details.title || 'lagu';
+  }
   cacheAudio.set(videoId, entry);
   while (cacheAudio.size > 3) cacheAudio.delete(cacheAudio.keys().next().value);
   return entry;
@@ -348,7 +429,9 @@ async function playLagu(req, input) {
     let lastErr = null;
     for (const c of (kandidat.length ? kandidat : hasil.results).slice(0, 3)) {
       try {
-        const info = await playerInfo(c.id);
+        let info;
+        try { info = await playerInfo(c.id); }
+        catch { info = { details: {}, format: {} }; } // finish() coba cadangan
         found = c; videoId = c.id;
         return await finish(req, raw, found, videoId, info);
       } catch (e) { lastErr = e; }
@@ -356,7 +439,15 @@ async function playLagu(req, input) {
     throw lastErr || gagal503('Lagu tidak ditemukan.');
   }
 
-  const info = await playerInfo(videoId);
+  let info;
+  try {
+    info = await playerInfo(videoId);
+  } catch (e) {
+    // Player ditolak IP server: tetap coba cadangan, metadata seperlunya
+    // diambil dari hasil cadangan di finish().
+    console.error('[playLagu] player gagal, coba cadangan:', e.message);
+    info = { details: {}, format: {} };
+  }
   return finish(req, raw, found, videoId, info);
 }
 
@@ -371,12 +462,12 @@ async function finish(req, raw, found, videoId, info) {
   const entry = await audioUtuh(videoId, info);
   const exp = Math.floor(Date.now() / 1000) + SIGN_TTL_SECONDS;
   const audioUrl = `${baseUrl(req)}/api/download/lagu/audio?id=${videoId}&exp=${exp}&sig=${sign(videoId, exp)}`;
-  const mime = String(format.mimeType || 'audio/mp4').split(';')[0];
+  const mime = entry.mime || String(format.mimeType || 'audio/mp4').split(';')[0];
   return {
-    title: details.title || found?.title || raw,
+    title: details.title || found?.title || entry.title || raw,
     artist: details.author || found?.channel || null,
     channel: details.author || found?.channel || null,
-    durationSeconds,
+    durationSeconds: durationSeconds || entry.durationSeconds || null,
     duration: found?.duration || null,
     thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
     cover: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
@@ -385,7 +476,7 @@ async function finish(req, raw, found, videoId, info) {
     audio: audioUrl,
     audioUrl,
     mimeType: mime,
-    bitrate: format.bitrate || null,
+    bitrate: entry.bitrate || format.bitrate || null,
     sizeBytes: entry.buffer.length,
     full: true,
     note: 'Audio full, bukan preview 30 detik. Link audio berlaku 2 jam.',
@@ -424,9 +515,13 @@ function serveBuffer(entry, ext, req, res) {
 
 async function streamAudio(videoId, req, res) {
   const cached = cacheAudio.get(videoId);
-  const entry = cached && Date.now() - cached.at < CACHE_TTL_MS
-    ? cached
-    : await audioUtuh(videoId, await playerInfo(videoId));
+  let entry = cached && Date.now() - cached.at < CACHE_TTL_MS ? cached : null;
+  if (!entry) {
+    let info;
+    try { info = await playerInfo(videoId); }
+    catch { info = { details: {}, format: {} }; }
+    entry = await audioUtuh(videoId, info);
+  }
   const ext = entry.mime.includes('webm') ? 'webm' : entry.mime.includes('mpeg') ? 'mp3' : 'm4a';
   return serveBuffer(entry, ext, req, res);
 }
@@ -753,4 +848,5 @@ module.exports = {
   playVideo, streamVideo, verifySignVideo, VIDEO_QUALITIES,
   parseDuration, MAX_DURATION_SECONDS, MAX_BYTES,
   _playerVideoCandidates: playerVideoCandidates,
+  _audioFallback: audioFallback,
 };

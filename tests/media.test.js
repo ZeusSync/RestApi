@@ -210,3 +210,43 @@ test('play lagu full: JSON + stream proxy bertanda tangan', async () => {
   const alias = await request(app).get('/api/play?q=judul%20yt').set(KEY);
   assert.equal(alias.status, 200);
 });
+
+test('cadangan downloader: buffer MP3 utuh terverifikasi, ukuran meleset ditolak', async () => {
+  const playService = require('../src/services/playService');
+  const mp3 = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(1024 * 1024, 7)]);
+  const mockCadangan = global.fetch;
+  try {
+    global.fetch = async (url) => {
+      const u = String(url);
+      if (u.includes('/api/v2/ytmp3')) {
+        return jsonRes({ success: true, title: 'Dear God', durationSeconds: 283,
+          filesizeBytes: mp3.length, downloadUrl: 'https://x/dear-god.mp3' });
+      }
+      if (u.includes('x/dear-god.mp3')) {
+        return { ok: true, status: 200, url: u,
+          headers: { get: () => 'audio/mpeg' },
+          text: async () => '', json: async () => ({}), arrayBuffer: async () => mp3 };
+      }
+      throw new Error(`fetch tidak di-mock: ${u}`);
+    };
+    const entry = await playService._audioFallback('2OCWBzou4FI');
+    assert.equal(entry.mime, 'audio/mpeg');
+    assert.equal(entry.buffer.length, mp3.length);
+    assert.ok(entry.buffer.length > 1024 * 1024);
+    assert.equal(entry.durationSeconds, 283);
+    // Ukuran dijanjikan tidak cocok dengan buffer = tidak mengaku full.
+    global.fetch = async (url) => {
+      const u = String(url);
+      if (u.includes('/api/v2/ytmp3')) {
+        return jsonRes({ success: true, title: 'Dear God', durationSeconds: 283,
+          filesizeBytes: mp3.length + 10, downloadUrl: 'https://x/dear-god.mp3' });
+      }
+      return { ok: true, status: 200, url: u,
+        headers: { get: () => 'audio/mpeg' },
+        text: async () => '', json: async () => ({}), arrayBuffer: async () => mp3 };
+    };
+    await assert.rejects(() => playService._audioFallback('2OCWBzou4FI'), /tidak terunduh utuh/);
+  } finally {
+    global.fetch = mockCadangan;
+  }
+});

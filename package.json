@@ -20,7 +20,7 @@
   "scripts": {
     "dev": "node --watch index.js",
     "start": "node index.js",
-    "test": "node --test tests/api.test.js tests/auth.test.js tests/media.test.js tests/extra.test.js tests/legal.test.js tests/parity.test.js"
+    "test": "node --test tests/api.test.js tests/auth.test.js tests/media.test.js tests/extra.test.js tests/legal.test.js tests/parity.test.js tests/navbar.test.js"
   },
   "version": "2.4.0"
 }

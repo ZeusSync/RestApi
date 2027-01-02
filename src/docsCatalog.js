@@ -19,6 +19,27 @@ module.exports = [
     ]
   },
   {
+    "cat": "AI",
+    "method": "GET",
+    "path": "/api/ai/agent",
+    "title": "Agen AI Revinza",
+    "desc": "Agen AI ingat konteks per session + bisa tugas: hitung, cuaca, kurs, terjemah, cari web, waktu. Otak bebas provider (9Router/OpenAI-compatible/Gemini). POST juga bisa: {q, session}.",
+    "params": [
+      {
+        "name": "q",
+        "label": "Perintah / pertanyaan",
+        "example": "cuaca Padang",
+        "required": true
+      },
+      {
+        "name": "session",
+        "label": "ID sesi (ingatan obrolan)",
+        "example": "user1",
+        "required": false
+      }
+    ]
+  },
+  {
     "cat": "Musik & Cerita",
     "method": "GET",
     "path": "/api/maknalagu",
@@ -32,50 +53,6 @@ module.exports = [
         "required": true
       }
     ]
-  },
-  {
-    "cat": "Musik & Cerita",
-    "method": "GET",
-    "path": "/api/kacaurus",
-    "title": "Cerita Kacaurus",
-    "desc": "Naskah cerita pendek hangat dari ide kamu.",
-    "params": [
-      {
-        "name": "q",
-        "label": "Ide cerita",
-        "example": "pintu kecil di rumah nenek",
-        "required": true
-      }
-    ]
-  },
-  {
-    "cat": "Musik & Cerita",
-    "method": "GET",
-    "path": "/api/dangerline",
-    "title": "Danger Line",
-    "desc": "Naskah kisah Danger Line — Avenged Sevenfold, siap dibacakan.",
-    "params": []
-  },
-  {
-    "cat": "Musik & Cerita",
-    "method": "GET",
-    "path": "/api/tts",
-    "title": "Text to Speech",
-    "desc": "Ubah teks jadi audio MP3. Hasilnya bisa langsung diputar di sini.",
-    "params": [
-      {
-        "name": "text",
-        "label": "Teks",
-        "example": "halo dunia, ini Revinza API",
-        "required": true
-      },
-      {
-        "name": "lang",
-        "label": "Bahasa",
-        "example": "id"
-      }
-    ],
-    "audio": true
   },
   {
     "cat": "Download",

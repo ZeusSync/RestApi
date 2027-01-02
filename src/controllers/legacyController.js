@@ -1,6 +1,7 @@
 'use strict';
 
 const legacyService = require('../services/legacyService');
+const agentService = require('../services/agentService');
 const { scrapeUrl } = require('../services/scraperService');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendLegacy, sendLegacyError } = require('../utils/response');
@@ -55,4 +56,12 @@ const scrape = asyncHandler(async (req, res) => {
   catch (e) { return sendLegacyError(res, 422, e.message); }
 });
 
-module.exports = { maknalagu, kacaurus, ai, dangerline, tts, scrape };
+const agent = asyncHandler(async (req, res) => {
+  const q = req.body?.q || req.body?.pesan || req.query.q || req.query.text || '';
+  const session = req.body?.session || req.query.session || 'default';
+  if (!q) return sendLegacyError(res, 400, 'isi parameter q, contoh: /api/ai/agent?q=cuaca Padang&session=user1');
+  try { return sendLegacy(res, await agentService.agent({ q, session })); }
+  catch (e) { return sendLegacyError(res, 503, e.message); }
+});
+
+module.exports = { maknalagu, kacaurus, ai, agent, dangerline, tts, scrape };
